@@ -662,7 +662,9 @@ async function syncWaveSurfer(){
   const canvasEl = document.getElementById('waveCanvas') as HTMLCanvasElement
   const mixer = document.getElementById('mixerView') as HTMLDivElement
   const tracksPanel = document.querySelector('.panel.files') as HTMLElement | null
+  const mainEl = document.querySelector('.main') as HTMLElement | null
   if (tracksPanel) tracksPanel.style.display = viewMode === 'mixer' ? 'none' : ''
+  if (mainEl) mainEl.style.gridTemplateColumns = viewMode === 'mixer' ? '1fr' : ''
   if (viewMode === 'mixer') { container.style.display='none'; canvasEl.style.display='none'; mixer.style.display='block'; renderMixer(); return }
   mixer.style.display='none'
   if (viewMode !== 'edit') { container.style.display='none'; canvasEl.style.display='block'; return }
