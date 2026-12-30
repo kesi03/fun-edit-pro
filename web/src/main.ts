@@ -191,6 +191,21 @@ async function ensureWorklet() {
   } catch (e) { console.warn('AudioWorklet unavailable, falling back', e); useWorklet = false; return null }
 }
 
+function defaultEffectParams(fx: BuiltInEffect): Record<string, number|string|boolean> {
+  const params: Record<string, number|string|boolean> = {};
+  for (const p of (fx.manifest.params||[])) params[p.id] = (p as any).default ?? 0;
+  return params;
+}
+
+function applyEffectToBuffer(buf: AudioBuffer, fxId: string|undefined, extraParams?: Record<string, any>) {
+  if (!fxId) return;
+  const fx = getEffectById(fxId);
+  if (!fx) return;
+  const params = { ...defaultEffectParams(fx as BuiltInEffect), ...(extraParams||{}) };
+  const chs = [buf.getChannelData(0), buf.numberOfChannels>1 ? buf.getChannelData(1) : buf.getChannelData(0)];
+  try { (fx as BuiltInEffect).process(chs as any, params, { sampleRate: buf.sampleRate, selectionStartSec: 0, selectionEndSec: buf.duration }); } catch (e) { console.warn('effect failed', fxId, e); }
+}
+
 function renderMixdown(): AudioBuffer {
   const ac = ensureCtx()
   let end = 1
@@ -198,34 +213,53 @@ function renderMixdown(): AudioBuffer {
   const len = Math.ceil(end * ac.sampleRate)
   const out = ac.createBuffer(2, len, ac.sampleRate)
   const anySolo = tracks.some(t => t.solo)
+  const sendBuses = masterReturns.map(()=> ac.createBuffer(2, len, ac.sampleRate));
+
   for (const t of tracks) {
     if (t.mute || (anySolo && !t.solo)) continue
+    const trackBuf = ac.createBuffer(2, len, ac.sampleRate);
     for (const c of t.clips) {
       const start = Math.floor(c.start * ac.sampleRate)
       const pan = Math.max(-1, Math.min(1, t.pan||0));
       const lg = t.gain * (pan <= 0 ? 1 : 1 - pan);
       const rg = t.gain * (pan >= 0 ? 1 : 1 + pan);
       for (let ch=0; ch<2; ch++) {
-        const dst = out.getChannelData(ch)
+        const dst = trackBuf.getChannelData(ch)
         const src = c.buffer.getChannelData(Math.min(ch, c.buffer.numberOfChannels-1))
-        const mg = masterGain * (ch===0 ? (masterPan<=0?1:1-masterPan) : (masterPan>=0?1:1+masterPan));
-        const g = (ch===0 ? lg : rg) * mg;
+        const g = (ch===0 ? lg : rg);
         for (let i=0; i<src.length && start+i < dst.length; i++) dst[start+i] += src[i] * g
       }
     }
+    for (const slot of ((t as any).inserts||[])) {
+      const ins = (slot||[]).filter((x:any)=>x?.active && x.effectId);
+      for (const fx of ins) applyEffectToBuffer(trackBuf, fx.effectId);
+    }
+    ((t as any).sends||[]).forEach((s:any, idx:number) => {
+      if (!s || !s.active || s.level <= 0.0001) return;
+      const bus = sendBuses[idx] || sendBuses[0]; if(!bus) return;
+      for(let ch=0; ch<2; ch++){ const dst=bus.getChannelData(ch); const src=trackBuf.getChannelData(ch); for(let i=0;i<src.length;i++) dst[i] += src[i]*s.level; }
+    });
+    for(let ch=0; ch<2; ch++){ const dst=out.getChannelData(ch); const src=trackBuf.getChannelData(ch); for(let i=0;i<src.length;i++) dst[i]+=src[i]; }
   }
-  // apply active master return effects (simple master chain)
-  for (const r of masterReturns) {
-    if (!r.active || !r.effectId) continue;
-    const fx = getEffectById(r.effectId);
-    if (!fx || fx.kind !== 'builtin') continue;
-    const params: Record<string, number|string|boolean> = {};
-    for (const p of (fx.manifest.params||[])) params[p.id] = (p as any).default ?? 0;
-    const chs = [out.getChannelData(0), out.getChannelData(1)];
-    try { (fx as any).process(chs, params, { sampleRate: out.sampleRate, selectionStartSec: 0, selectionEndSec: out.duration }); } catch (e) { console.warn('return fx failed', fx.id, e); }
+
+  masterReturns.forEach((r, idx) => {
+    const bus = sendBuses[idx]; if(!bus) return;
+    if (!r.active || !r.effectId) return;
+    applyEffectToBuffer(bus, r.effectId);
+    const gain = Number(r.gain ?? 1);
+    for(let ch=0; ch<2; ch++){ const dst=out.getChannelData(ch); const src=bus.getChannelData(ch); for(let i=0;i<src.length;i++) dst[i]+=src[i]*gain; }
+  });
+
+  for (const slot of (masterInserts||[])) {
+    const ins = (slot||[]).filter((x:any)=>x?.active && x.effectId);
+    for (const fx of ins) applyEffectToBuffer(out, fx.effectId);
   }
-  // clamp
-  for (let ch=0; ch<2; ch++){ const d=out.getChannelData(ch); for(let i=0;i<d.length;i++) d[i]=Math.max(-1,Math.min(1,d[i])) }
+
+  for (let ch=0; ch<2; ch++){
+    const d=out.getChannelData(ch);
+    const mg = masterGain * (ch===0 ? (masterPan<=0?1:1-masterPan) : (masterPan>=0?1:1+masterPan));
+    for(let i=0;i<d.length;i++) d[i]=Math.max(-1,Math.min(1,d[i]*mg));
+  }
   return out
 }
 
