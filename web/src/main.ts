@@ -410,27 +410,29 @@ function renderMixer(){
   const el=document.getElementById('mixerView') as HTMLDivElement;
   if(!el) return;
   const colors=['#7fb0d8','#7fbf8e','#d9c35c','#e8a15a','#c89bd8','#8fd3d1'];
+  const sec = (id:string,title:string,content:string,bg='#c5c8c9') => {
+    const open = !mixerCollapsed[id];
+    return `<div style="border-bottom:1px solid #888;background:${bg}">
+      <button data-mixsec="${id}" style="width:100%;text-align:left;padding:5px 6px;background:transparent;border:0;border-bottom:${open?'1px solid #999':'0'};font-weight:700;font-size:10px;cursor:pointer;color:#111">▸ ${title}</button>
+      ${open?`<div style="padding:6px">${content}</div>`:''}
+    </div>`;
+  };
   const strips = tracks.map((t,i)=>{
     const color=colors[i%colors.length];
     const panText = t.pan===0 ? 'PAN C' : (t.pan<0 ? `PAN L ${Math.abs(Math.round(t.pan*100))}` : `PAN R ${Math.round(t.pan*100)}`);
     const panA = t.pan*135;
+    const sends = [1,2,3,4].map(n=>`<div style="display:flex;align-items:center;justify-content:space-between;font-size:9px;margin-bottom:4px"><span>${n}</span><input type="range" min="0" max="1" step="0.01" value="0" style="width:78px"><span>PRE</span></div>`).join('');
+    const inserts = `<div data-insert="${i}" data-slot="0" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px;cursor:pointer">+ Add effect</div>
+      <div data-insert="${i}" data-slot="1" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;cursor:pointer">+ Add effect</div>`;
+    const inputSec = `<div style="font-size:10px;font-weight:700;margin-bottom:4px">${i+1}. ${t.name}</div>
+      <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${t.gain.toFixed(2)}</span></div>
+      <input data-mix="gain" data-i="${i}" type="range" min="0" max="1.5" step="0.01" value="${t.gain}" style="width:100%">`;
     return `
-    <div style="width:150px;min-width:150px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
-      <div style="background:${color};padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">INPUT / CHANNEL</div>
-      <div style="padding:6px;border-bottom:1px solid #888;background:#d2d4d5">
-        <div style="font-size:10px;font-weight:700;margin-bottom:4px">${i+1}. ${t.name}</div>
-        <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${t.gain.toFixed(2)}</span></div>
-        <input data-mix="gain" data-i="${i}" type="range" min="0" max="1.5" step="0.01" value="${t.gain}" style="width:100%">
-      </div>
-      <div style="padding:6px;border-bottom:1px solid #888;background:#c5c8c9">
-        <div style="font-size:10px;font-weight:700;margin-bottom:6px">FX SENDS</div>
-        ${[1,2,3,4].map(n=>`<div style="display:flex;align-items:center;justify-content:space-between;font-size:9px;margin-bottom:4px"><span>${n}</span><input type="range" min="0" max="1" step="0.01" value="0" style="width:78px"><span>PRE</span></div>`).join('')}
-      </div>
-      <div style="padding:6px;border-bottom:1px solid #888;background:#bfc2c3">
-        <div style="font-size:10px;font-weight:700;margin-bottom:6px">INSERTS</div>
-        <div style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px">+ Add effect</div>
-        <div style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px">+ Add effect</div>
-      </div>
+    <div style="width:160px;min-width:160px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
+      <div style="background:${color};padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">CHANNEL</div>
+      ${sec(`t${i}-input`,'INPUT',inputSec,'#d2d4d5')}
+      ${sec(`t${i}-sends`,'FX SENDS',sends,'#c5c8c9')}
+      ${sec(`t${i}-ins`,'INSERTS',inserts,'#bfc2c3')}
       <div style="margin-top:auto;padding:8px 6px;background:#aeb1b3;display:flex;flex-direction:column;align-items:center;gap:8px">
         <div style="font-size:10px;font-weight:700">${panText}</div>
         <div style="position:relative;width:72px;height:54px">
@@ -456,15 +458,8 @@ function renderMixer(){
   const master = `
     <div style="width:180px;min-width:180px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:#d65f5f;padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">MASTER</div>
-      <div style="padding:8px;border-bottom:1px solid #888;background:#c8cbcd">
-        <div style="font-size:10px;font-weight:700;margin-bottom:6px">COMPRESSOR</div>
-        <div style="display:flex;justify-content:space-around;font-size:9px;font-weight:700"><span>THRESH</span><span>RATIO</span></div>
-        <div style="display:flex;justify-content:space-around;margin-top:6px"><div style="width:28px;height:28px;border-radius:50%;background:#555;border:3px solid #333"></div><div style="width:28px;height:28px;border-radius:50%;background:#555;border:3px solid #333"></div></div>
-      </div>
-      <div style="padding:8px;border-bottom:1px solid #888;background:#bfc2c3">
-        <div style="font-size:10px;font-weight:700;margin-bottom:6px">FX RETURNS</div>
-        ${[1,2,3,4].map(n=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px"><span style="width:10px">${n}</span><div style="flex:1;background:#e7e7e7;border:1px solid #888;padding:3px">Return ${n}</div><div style="width:18px;height:18px;border-radius:50%;background:#555;border:2px solid #333"></div></div>`).join('')}
-      </div>
+      ${sec('m-comp','COMPRESSOR',`<div style="display:flex;justify-content:space-around;font-size:9px;font-weight:700"><span>THRESH</span><span>RATIO</span></div><div style="display:flex;justify-content:space-around;margin-top:6px"><div style="width:28px;height:28px;border-radius:50%;background:#555;border:3px solid #333"></div><div style="width:28px;height:28px;border-radius:50%;background:#555;border:3px solid #333"></div></div>`,'#c8cbcd')}
+      ${sec('m-ret','FX RETURNS',[1,2,3,4].map(n=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px"><span style="width:10px">${n}</span><div style="flex:1;background:#e7e7e7;border:1px solid #888;padding:3px">Return ${n}</div><div style="width:18px;height:18px;border-radius:50%;background:#555;border:2px solid #333"></div></div>`).join(''),'#bfc2c3')}
       <div style="margin-top:auto;padding:10px 8px;background:#9ea2a5;display:flex;flex-direction:column;align-items:center;gap:8px">
         <div style="font-size:10px;font-weight:700">PAN C</div>
         <div style="width:34px;height:34px;border-radius:50%;background:#444;border:3px solid #222"></div>
@@ -489,6 +484,8 @@ function renderMixer(){
   el.querySelectorAll('[data-mix="solo"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].solo=!tracks[i].solo; renderMixer(); refreshList(); draw(); }));
   const m = el.querySelector('[data-mix="master"]') as HTMLInputElement|null;
   if(m) m.addEventListener('input', ()=>{ masterGain=parseFloat(m.value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); });
+  el.querySelectorAll('[data-mixsec]').forEach(btn=>btn.addEventListener('click', ()=>{ const id=(btn as HTMLElement).dataset.mixsec!; mixerCollapsed[id]=!mixerCollapsed[id]; renderMixer(); }));
+  el.querySelectorAll('[data-insert]').forEach(slot=>slot.addEventListener('click', ()=>{ const i=Number((slot as HTMLElement).dataset.insert); selectedTrack=i; refreshList(); const fx=getEffectById('cep.compressor') || loadedPlugins[0]; if(fx) showEffectDialog(fx); statusEl.textContent='Insert slot: choose an effect (applies to selected clip/track workflow for now).'; }));
 }
 
 async function syncWaveSurfer(){
@@ -522,6 +519,7 @@ let draggingSel=false
 let draggingClip: {track:number,index:number,offset:number,mode:'move'|'trimL'|'trimR',origStart:number,origBuf:AudioBuffer} | null = null
 let snapEnabled = true
 let masterGain = 1
+const mixerCollapsed: Record<string, boolean> = {}
 canvas.addEventListener('mousedown', (e)=>{
   const rect=canvas.getBoundingClientRect(); const y=e.clientY-rect.top; const x=e.clientX-rect.left;
   const rulerH=24; const laneH=Math.max(50, (canvas.height-rulerH)/Math.max(1,tracks.length));
