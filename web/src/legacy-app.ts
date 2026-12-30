@@ -1018,7 +1018,8 @@ document.getElementById('recordBtn')!.addEventListener('click', async ()=>{
       const blob = new Blob(recordedChunks, { type: mediaRecorder?.mimeType || 'audio/webm' })
       const arr = await blob.arrayBuffer()
       const buf = await ensureCtx().decodeAudioData(arr.slice(0))
-      const t = tracks[selectedTrack] || tracks[0]
+      const armedIndex = tracks.findIndex((tr:any)=>tr.armed && !tr.busId && tr.kind!=='group' && tr.kind!=='parallel')
+      const t = (armedIndex >= 0 ? tracks[armedIndex] : (tracks[selectedTrack] || tracks[0]))
       snapshot()
       t.clips.push({name:'Recording', buffer: buf, start: pausedAt})
       refreshList(); draw()
