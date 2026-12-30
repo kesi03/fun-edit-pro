@@ -61,3 +61,16 @@ button:hover { background: #344154; filter: none; }
 #pluginMgrModal, #assignFxModal, #fxModal { border-radius: 10px; }
 #menuDropdown { border-radius: 8px !important; }
 audio-ui-knob { --audio-ui-focus: #4f83cc; }
+
+
+/* MUI-like small button groups in mixer */
+.mixer-btn-group { display:inline-flex; gap:0 !important; vertical-align:middle; flex-wrap:nowrap; align-items:stretch; }
+.mixer-btn-group .mui-btn, .mui-btn { border-radius:0 !important; min-height:20px; padding:1px 7px !important; font-size:9px !important; line-height:1.4; font-weight:700; text-transform:uppercase; letter-spacing:.02em; border:1px solid rgba(255,255,255,0.2); box-shadow:none; cursor:pointer; margin-left:-1px; }
+.mixer-btn-group .mui-btn:first-child { margin-left:0; border-top-left-radius:6px !important; border-bottom-left-radius:6px !important; }
+.mixer-btn-group .mui-btn:last-child { border-top-right-radius:6px !important; border-bottom-right-radius:6px !important; }
+.mixer-btn-group .mui-btn:hover, .mui-btn:hover { filter:brightness(1.1); z-index:1; }
+.mui-btn-default { background:#3a4658 !important; color:#e7edf5 !important; border-color:#6a7a90 !important; }
+.mui-btn-success { background:#2e7d5b !important; color:#fff !important; border-color:#4ca57d !important; }
+.mui-btn-warning { background:#a07c2a !important; color:#fff !important; border-color:#c49a3a !important; }
+.mui-btn-error { background:#a94f4f !important; color:#fff !important; border-color:#d07070 !important; }
+.mui-btn-inactive { background:#4a5668 !important; color:#d7dfea !important; border-color:#7a889a !important; }

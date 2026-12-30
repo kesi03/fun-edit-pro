@@ -15,10 +15,13 @@ import { initLegacyApp } from './legacy-app'
 import { PluginManagerDialog } from './PluginManagerDialog'
 import { LegacyDialogs } from './LegacyDialogs'
 import { TransportBar } from './TransportBar'
+import { mountButtonGroup } from './muiMount'
+import { MixerPanel } from './MixerPanel'
+import { TrackListPanel } from './TrackListPanel'
 
 function clickId(id: string) { (document.getElementById(id) as HTMLElement | null)?.click() }
 function clickSel(sel: string) { (document.querySelector(sel) as HTMLElement | null)?.click() }
-function openPluginManager() { const f=(window as any).__funLegacy?.openPluginManager; if (f) void f(); else clickId('btnPluginManager') }
+function openPluginManager() { const ui=(window as any).__funUi?.openPluginManager; if (ui) { ui(); return } const f=(window as any).__funLegacy?.openPluginManager; if (f) void f(); else clickId('btnPluginManager') }
 
 export function App() {
   const topRef = useRef<HTMLDivElement>(null)
@@ -29,6 +32,8 @@ export function App() {
   const [fxAnchor, setFxAnchor] = useState<null|HTMLElement>(null)
 
   useEffect(() => {
+    ;(window as any).__funUi = (window as any).__funUi || {}
+    ;(window as any).__funUi.mountButtonGroup = mountButtonGroup
     const top = topRef.current
     if (!top || (top as any).__init) return
     ;(top as any).__init = true
@@ -113,6 +118,8 @@ export function App() {
       <div className="status" id="status">Ready. 0:00.000</div>
       <PluginManagerDialog />
       <LegacyDialogs />
+      <MixerPanel />
+      <TrackListPanel />
     </Box>
   )
 }

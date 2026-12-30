@@ -54,11 +54,11 @@ test("mixer return ACT toggles", async ({ page }) => {
   await page.getByRole("button", { name: "Mixer", exact: true }).click();
   const act = page.locator('[data-returnact="0"]');
   await expect(act).toHaveText("ACT");
-  const before = await act.getAttribute("style");
+  const before = await act.getAttribute("data-active");
   await act.click();
-  await expect(act).not.toHaveAttribute("style", before || "");
+  await expect(act).not.toHaveAttribute("data-active", before || "");
   await act.click();
-  await expect(act).toHaveAttribute("style", before || "");
+  await expect(act).toHaveAttribute("data-active", before || "");
 });
 
 test("mixer return assign/clear works with confirmation", async ({ page }) => {

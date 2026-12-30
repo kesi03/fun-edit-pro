@@ -1,4 +1,4 @@
-import { Box, Button, Checkbox, FormControlLabel, Paper, Typography } from '@mui/material'
+import { Box, Button, ButtonGroup, Checkbox, FormControlLabel, Paper, Typography } from '@mui/material'
 import SkipPreviousIcon from '@mui/icons-material/SkipPrevious'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import PauseIcon from '@mui/icons-material/Pause'
@@ -9,11 +9,13 @@ export function TransportBar() {
   return (
     <>
       <Paper id="bottomBar" className="transport" square elevation={2} sx={{ display:'flex', alignItems:'center', gap:1, px:1.5, py:0.75, bgcolor:'#1a1f27', borderTop:'1px solid #2f3947', flexWrap:'wrap' }}>
-        <Button id="rewBtn" size="small" variant="outlined" sx={{ minWidth:44 }}><SkipPreviousIcon fontSize="small" /></Button>
-        <Button id="playBtn2" size="small" variant="contained" color="primary" startIcon={<PlayArrowIcon />}>Play</Button>
-        <Button id="pauseBtn" size="small" variant="outlined" startIcon={<PauseIcon />}>Pause</Button>
-        <Button id="stopBtn2" size="small" variant="outlined" startIcon={<StopIcon />}>Stop</Button>
-        <Button id="recordBtn" size="small" variant="outlined" color="error" startIcon={<FiberManualRecordIcon />}>Record</Button>
+        <ButtonGroup size="small" variant="outlined">
+          <Button id="rewBtn" sx={{ minWidth:36 }}><SkipPreviousIcon fontSize="small" /></Button>
+          <Button id="playBtn2" startIcon={<PlayArrowIcon />}>Play</Button>
+          <Button id="pauseBtn" startIcon={<PauseIcon />}>Pause</Button>
+          <Button id="stopBtn2" startIcon={<StopIcon />}>Stop</Button>
+          <Button id="recordBtn" color="error" startIcon={<FiberManualRecordIcon />}>Record</Button>
+        </ButtonGroup>
         <FormControlLabel control={<Checkbox id="loopChk" size="small" />} label={<Typography variant="body2">Loop</Typography>} sx={{ ml:0 }} />
         <Typography id="time" variant="body2" sx={{ fontFamily:'Consolas, monospace', color:'#9fffb3', minWidth:72 }}>0:00.000</Typography>
         <Typography id="markerReadout" variant="caption" sx={{ ml:1, color:'text.secondary' }} />
