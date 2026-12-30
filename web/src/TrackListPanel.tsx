@@ -110,8 +110,8 @@ export function TrackListPanel() {
                   <Stack spacing={1}>
                     <Typography variant="caption" sx={{ fontSize:10, color:'#222' }}>{(t.clips?.length||0)} clip(s)</Typography>
                     <Stack direction="row" spacing={1} alignItems="flex-start" justifyContent="space-around">
-                      <Knob label="VOL" value={Math.round((t.gain ?? 0.8)*100)} min={0} max={150} onChange={(v)=>{ actions.setGain(i, v/100); refresh() }} display={Number(t.gain ?? 0.8).toFixed(2)} />
-                      <Knob label="PAN" value={pan} min={-100} max={100} onChange={(v)=>{ actions.setPan(i, v/100); refresh() }} display={pan===0 ? 'C' : (pan<0?`L${Math.abs(pan)}`:`R${pan}`)} color="#6fb7ff" bipolar />
+                      <Knob label="VOL" value={Math.round((t.gain ?? 0.8)*100)} min={0} max={120} onChange={(v)=>{ actions.setGain(i, v/100); refresh() }} display={String(Math.round((t.gain ?? 0.8)*100))} />
+                      <Knob label="PAN" value={pan} min={-100} max={100} onChange={(v)=>{ actions.setPan(i, v/100); refresh() }} display={String(pan)} color="#6fb7ff" bipolar />
                     </Stack>
                     <Stack direction="row" spacing={0.75} alignItems="center">
                       <Box sx={{ width:10, height:10, borderRadius:'50%', bgcolor: t.armed ? '#ff3b30' : '#5a1a1a', boxShadow: t.armed ? '0 0 8px #ff3b30' : 'inset 0 0 2px #000', border:'1px solid #333' }} />
