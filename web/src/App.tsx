@@ -12,6 +12,7 @@ import ContentCutIcon from '@mui/icons-material/ContentCut'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import ContentPasteIcon from '@mui/icons-material/ContentPaste'
 import { initLegacyApp } from './legacy-app'
+import { PluginManagerDialog } from './PluginManagerDialog'
 
 function clickId(id: string) { (document.getElementById(id) as HTMLElement | null)?.click() }
 function clickSel(sel: string) { (document.querySelector(sel) as HTMLElement | null)?.click() }
@@ -105,6 +106,7 @@ export function App() {
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', '& #menuBar': { display: 'none' } }}>
         <div ref={ref} style={{ height: '100%' }} />
       </Box>
+      <PluginManagerDialog />
     </Box>
   )
 }

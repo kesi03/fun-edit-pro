@@ -88,15 +88,6 @@ app.innerHTML = `
       <div style="margin-top:6px;color:#aaa;font-size:11px">Drag points on the line to shape EQ (basic). Use Apply to render to selected clip.</div>
     </div>
   </div>
-  <div id="pluginMgrModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1002;align-items:center;justify-content:center">
-    <div style="width:min(760px,96vw);max-height:85vh;overflow:auto;background:#1f252d;color:#eee;border:1px solid #556;padding:12px;font:13px Tahoma,sans-serif">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Plugin Manager</b><button id="pluginMgrClose">X</button></div>
-      <div style="margin-bottom:8px;color:#bbb;font-size:12px">Bundled plugins load from the app. Imported .zip/.json/.wasm/.js packages are saved as browser slots (IndexedDB).</div>
-      <div id="pluginMgrList"></div>
-      <div id="pluginMgrDrop" style="margin-top:10px;padding:10px;border:1px dashed #688;color:#bcd;background:#1a2028;text-align:center">Drop plugin .zip / .json+.wasm+.js files here</div>
-      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="pluginMgrImport">Import Package...</button><button id="pluginMgrFolder">Import Folder...</button><button id="pluginMgrReconnectFolder">Reconnect Folder</button><button id="pluginMgrOpenHome">Open Plugins Folder</button><button id="pluginMgrRefresh">Refresh</button></div>
-    </div>
-  </div>
   <div id="assignFxModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1002;align-items:center;justify-content:center">
     <div style="width:min(720px,96vw);max-height:85vh;overflow:auto;background:#1f252d;color:#eee;border:1px solid #556;padding:12px;font:13px Tahoma,sans-serif">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b id="assignFxTitle">Assign Effect</b><button id="assignFxClose">X</button></div>
@@ -1292,9 +1283,11 @@ async function deletePluginSlot(id:string){ const db=await openPluginDb(); await
 
 async function openPluginManager(){
   (window as any).__funLegacy.openPluginManager = openPluginManager;
+  const ui=(window as any).__funUi;
+  if (ui?.openPluginManager) { ui.openPluginManager(); await new Promise(r=>setTimeout(r,0)); }
   const modal=document.getElementById('pluginMgrModal') as HTMLDivElement;
   const list=document.getElementById('pluginMgrList') as HTMLDivElement;
-  const close=()=>{ modal.style.display='none'; };
+  const close=()=>{ if (ui?.closePluginManager) ui.closePluginManager(); else modal.style.display='none'; };
   (document.getElementById('pluginMgrClose') as HTMLButtonElement).onclick=close;
   (document.getElementById('pluginMgrImport') as HTMLButtonElement).onclick=()=> (document.getElementById('pluginInput') as HTMLInputElement).click();
   (document.getElementById('pluginMgrFolder') as HTMLButtonElement | null)?.addEventListener('click', ()=>{ void pickPluginFolder(); });
