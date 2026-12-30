@@ -422,12 +422,12 @@ function renderMixer(){
     const panText = t.pan===0 ? 'PAN C' : (t.pan<0 ? `PAN L ${Math.abs(Math.round(t.pan*100))}` : `PAN R ${Math.round(t.pan*100)}`);
     const panA = t.pan*135;
     const sendsState = ensureSends(i);
-    const sends = sendsState.map((s,n)=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px">
-      <span style="width:10px;font-weight:700">${n+1}</span>
-      <audio-ui-knob data-send="level" data-i="${i}" data-n="${n}" value="${Math.round(s.level*100)}" min="0" max="100" step="1" size="xs"></audio-ui-knob>
-      <div style="display:flex;flex-direction:column;gap:2px">
-        <button data-send="pre" data-i="${i}" data-n="${n}" style="padding:2px 4px;font-size:8px;background:${s.pre?'#f2c94c':'#e4e5e5'};font-weight:700">PRE</button>
-        <button data-send="active" data-i="${i}" data-n="${n}" style="padding:2px 4px;font-size:8px;background:${s.active?'#6fd68a':'#e4e5e5'};font-weight:700">ACT</button>
+    const sends = sendsState.map((s,n)=>`<div style="display:flex;align-items:center;gap:4px;font-size:9px;margin-bottom:4px">
+      <span style="width:8px;font-weight:700">${n+1}</span>
+      <audio-ui-knob data-send="level" data-i="${i}" data-n="${n}" value="${Math.round(s.level*100)}" min="0" max="100" step="1" size="xs" style="transform:scale(0.75);transform-origin:left center;margin:-6px -8px -6px -2px"></audio-ui-knob>
+      <div style="display:flex;flex-direction:column;gap:1px;justify-content:center">
+        <button data-send="pre" data-i="${i}" data-n="${n}" style="padding:1px 3px;font-size:7px;line-height:1.1;background:${s.pre?'#f2c94c':'#e4e5e5'};font-weight:700;min-width:24px">PRE</button>
+        <button data-send="active" data-i="${i}" data-n="${n}" style="padding:1px 3px;font-size:7px;line-height:1.1;background:${s.active?'#6fd68a':'#e4e5e5'};font-weight:700;min-width:24px">ACT</button>
       </div>
     </div>`).join('');
     const inserts = `<div data-insert="${i}" data-slot="0" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px;cursor:pointer">+ Add effect</div>
