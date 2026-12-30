@@ -421,7 +421,15 @@ function renderMixer(){
     const color=colors[i%colors.length];
     const panText = t.pan===0 ? 'PAN C' : (t.pan<0 ? `PAN L ${Math.abs(Math.round(t.pan*100))}` : `PAN R ${Math.round(t.pan*100)}`);
     const panA = t.pan*135;
-    const sends = [1,2,3,4].map(n=>`<div style="display:flex;align-items:center;justify-content:space-between;font-size:9px;margin-bottom:4px"><span>${n}</span><input type="range" min="0" max="1" step="0.01" value="0" style="width:78px"><span>PRE</span></div>`).join('');
+    const sendsState = ensureSends(i);
+    const sends = sendsState.map((s,n)=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px">
+      <span style="width:10px;font-weight:700">${n+1}</span>
+      <audio-ui-knob data-send="level" data-i="${i}" data-n="${n}" value="${Math.round(s.level*100)}" min="0" max="100" step="1" size="xs"></audio-ui-knob>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <button data-send="pre" data-i="${i}" data-n="${n}" style="padding:2px 4px;font-size:8px;background:${s.pre?'#f2c94c':'#e4e5e5'};font-weight:700">PRE</button>
+        <button data-send="active" data-i="${i}" data-n="${n}" style="padding:2px 4px;font-size:8px;background:${s.active?'#6fd68a':'#e4e5e5'};font-weight:700">ACT</button>
+      </div>
+    </div>`).join('');
     const inserts = `<div data-insert="${i}" data-slot="0" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px;cursor:pointer">+ Add effect</div>
       <div data-insert="${i}" data-slot="1" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;cursor:pointer">+ Add effect</div>`;
     const inputSec = `<div style="font-size:10px;font-weight:700;margin-bottom:4px">${i+1}. ${t.name}</div>
@@ -487,6 +495,9 @@ function renderMixer(){
   if(m) m.addEventListener('input', ()=>{ masterGain=parseFloat(m.value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); });
   el.querySelectorAll('[data-mixsec]').forEach(btn=>btn.addEventListener('click', ()=>{ const id=(btn as HTMLElement).dataset.mixsec!; mixerCollapsed[id]=!mixerCollapsed[id]; renderMixer(); }));
   el.querySelectorAll('[data-insert]').forEach(slot=>slot.addEventListener('click', ()=>{ const i=Number((slot as HTMLElement).dataset.insert); selectedTrack=i; refreshList(); const fx=getEffectById('cep.compressor') || loadedPlugins[0]; if(fx) showEffectDialog(fx); statusEl.textContent='Insert slot: choose an effect (applies to selected clip/track workflow for now).'; }));
+  el.querySelectorAll('[data-send="level"]').forEach(inp=>{ const h=(e:any)=>{ const i=Number((inp as HTMLElement).dataset.i); const n=Number((inp as HTMLElement).dataset.n); ensureSends(i)[n].level=Math.max(0,Math.min(1,Number(e?.detail?.value ?? (inp as any).value ?? 0)/100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
+  el.querySelectorAll('button[data-send="pre"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLElement).dataset.i); const n=Number((btn as HTMLElement).dataset.n); ensureSends(i)[n].pre=!ensureSends(i)[n].pre; renderMixer(); }));
+  el.querySelectorAll('button[data-send="active"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLElement).dataset.i); const n=Number((btn as HTMLElement).dataset.n); ensureSends(i)[n].active=!ensureSends(i)[n].active; renderMixer(); }));
 }
 
 async function syncWaveSurfer(){
@@ -521,6 +532,8 @@ let draggingClip: {track:number,index:number,offset:number,mode:'move'|'trimL'|'
 let snapEnabled = true
 let masterGain = 1
 const mixerCollapsed: Record<string, boolean> = {}
+const trackSends: Record<number, {level:number;pre:boolean;active:boolean}[]> = {}
+function ensureSends(i:number){ if(!trackSends[i]) trackSends[i]=[1,2,3,4].map(()=>({level:0,pre:true,active:false})); return trackSends[i]; }
 canvas.addEventListener('mousedown', (e)=>{
   const rect=canvas.getBoundingClientRect(); const y=e.clientY-rect.top; const x=e.clientX-rect.left;
   const rulerH=24; const laneH=Math.max(50, (canvas.height-rulerH)/Math.max(1,tracks.length));
