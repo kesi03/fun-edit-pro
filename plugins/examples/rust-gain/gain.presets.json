@@ -1,0 +1,8 @@
+{
+  "pluginId": "example.gain",
+  "presets": [
+    { "name": "Unity", "values": { "gainDb": 0 } },
+    { "name": "Boost", "values": { "gainDb": 6 } },
+    { "name": "Cut", "values": { "gainDb": -6 } }
+  ]
+}

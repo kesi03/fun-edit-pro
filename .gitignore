@@ -19,3 +19,6 @@ Thumbs.db
 # Logs/temp
 *.log
 npm-debug.log*
+
+# Plugin build artifacts
+plugins/dist/

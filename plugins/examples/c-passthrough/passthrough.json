@@ -1,0 +1,12 @@
+{
+  "id": "example.passthrough",
+  "name": "Example Passthrough (C)",
+  "version": "1.0.0",
+  "author": "FunEdit",
+  "category": "Utility",
+  "description": "Minimal C example showing in-place v1 and interleaved v2 process signatures.",
+  "abi": "fun-dsp-v1",
+  "wasm": "passthrough.wasm",
+  "params": [],
+  "entry": { "process": "process", "abi": "fun-dsp-v1" }
+}

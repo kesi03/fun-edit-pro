@@ -1,0 +1,14 @@
+{
+  "id": "example.clipper",
+  "name": "Example Soft Clipper",
+  "version": "1.0.0",
+  "author": "FunEdit",
+  "category": "Distortion",
+  "description": "Example showing in/out processing concept (v1 process_gain + proposed v2 fun_process).",
+  "abi": "fun-dsp-v1",
+  "wasm": "clipper.wasm",
+  "params": [
+    { "id": "gainDb", "name": "Drive", "type": "float", "min": -12, "max": 24, "default": 6, "step": 0.1, "unit": "dB" }
+  ],
+  "entry": { "process": "process_gain", "abi": "fun-dsp-v1" }
+}

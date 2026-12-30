@@ -1,0 +1,14 @@
+{
+  "id": "example.python_gain",
+  "name": "Python Gain Example (Prototype)",
+  "version": "1.0.0",
+  "author": "FunEdit",
+  "category": "Amplitude",
+  "description": "Python prototype example (run via Pyodide/bridge; not native WASM v1 runtime yet).",
+  "abi": "fun-py-prototype",
+  "module": "gain_plugin.py",
+  "params": [
+    { "id": "gainDb", "name": "Gain", "type": "float", "min": -24, "max": 24, "default": 0, "step": 0.1, "unit": "dB" }
+  ],
+  "entry": { "kind": "python", "module": "gain_plugin.py", "process": "process" }
+}
