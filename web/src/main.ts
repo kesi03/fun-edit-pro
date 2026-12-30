@@ -425,8 +425,8 @@ function renderMixer(){
     const inserts = `<div data-insert="${i}" data-slot="0" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px;cursor:pointer">+ Add effect</div>
       <div data-insert="${i}" data-slot="1" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;cursor:pointer">+ Add effect</div>`;
     const inputSec = `<div style="font-size:10px;font-weight:700;margin-bottom:4px">${i+1}. ${t.name}</div>
-      <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${t.gain.toFixed(2)}</span></div>
-      <input data-mix="gain" data-i="${i}" type="range" min="0" max="1.5" step="0.01" value="${t.gain}" style="width:100%">`;
+      <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${Math.round(t.gain*100)}%</span></div>
+      <div style="display:flex;justify-content:center;padding:4px 0"><audio-ui-knob data-mix="gainknob" data-i="${i}" value="${Math.round(t.gain*100)}" min="0" max="150" step="1" size="sm"></audio-ui-knob></div>`;
     return `
     <div style="width:160px;min-width:160px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:${color};padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">CHANNEL</div>
@@ -479,6 +479,7 @@ function renderMixer(){
     </div>`;
   el.innerHTML = `<div style="display:flex;gap:8px;align-items:stretch;min-height:520px;overflow:auto;padding-bottom:8px">${strips}${master}</div>`;
   el.querySelectorAll('[data-mix="gain"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].gain=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
+  el.querySelectorAll('[data-mix="gainknob"]').forEach(inp=>{ const h=(e:any)=>{ const i=Number((inp as HTMLElement).dataset.i); const v=Number(e?.detail?.value ?? (inp as any).value ?? 100); tracks[i].gain=Math.max(0,Math.min(1.5,v/100)); renderMixer(); refreshList(); }; inp.addEventListener('input', h); inp.addEventListener('change', h); });
   el.querySelectorAll('[data-mix="pan"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
   el.querySelectorAll('[data-mix="mute"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].mute=!tracks[i].mute; renderMixer(); refreshList(); draw(); }));
   el.querySelectorAll('[data-mix="solo"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].solo=!tracks[i].solo; renderMixer(); refreshList(); draw(); }));
