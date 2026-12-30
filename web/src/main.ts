@@ -622,18 +622,15 @@ function renderMixer(){
           <button style="padding:4px 8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">DIM</button>
           <button style="padding:4px 8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">MUTE</button>
         </div>
-        <div style="display:flex;gap:10px;height:210px;align-items:stretch;justify-content:center">
-          <div style="display:flex;gap:14px;align-items:stretch">
-            <div style="width:10px;background:linear-gradient(#111 ${Math.max(0,100-Math.round(masterGain*66))}%,#e44 ${Math.max(0,100-Math.round(masterGain*66))}%,#ec3 45%,#3b5 60%);border:1px solid #333"></div>
-            <div style="width:36px;position:relative"><div style="position:absolute;left:16px;width:4px;height:100%;background:#222"></div><div style="position:absolute;left:4px;width:28px;height:44px;top:${Math.round((1.5-masterGain)/1.5*160)}px;background:#c33;border:1px solid #111;border-radius:3px;box-shadow:0 3px 5px #0008"></div></div>
-          </div>
-          <div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding-bottom:8px;min-width:64px">
-            <div style="font-size:9px;font-weight:700;color:#222;text-align:center">OUTPUT</div>
-            <audio-ui-knob value="100" min="0" max="100" step="1" size="sm"></audio-ui-knob>
-            <div style="font-size:9px;font-weight:700;color:#222;text-align:center">STEREO<br>OUT</div>
-          </div>
+        <div style="display:flex;gap:12px;height:190px;align-items:stretch">
+          <div style="width:10px;background:linear-gradient(#111 ${Math.max(0,100-Math.round(masterGain*66))}%,#e44 ${Math.max(0,100-Math.round(masterGain*66))}%,#ec3 45%,#3b5 60%);border:1px solid #333"></div>
+          <div style="width:34px;position:relative"><div style="position:absolute;left:15px;width:4px;height:100%;background:#222"></div><div style="position:absolute;left:4px;width:26px;height:38px;top:${Math.round((1.5-masterGain)/1.5*150)}px;background:#ddd;border:1px solid #111;border-radius:3px;box-shadow:0 3px 5px #0008"></div></div>
         </div>
         <div style="font-size:10px">${((masterGain-1)*12).toFixed(1)} dB</div>
+        <div style="display:flex;align-items:flex-end;gap:8px">
+          <div style="font-size:9px;font-weight:700;text-align:center">OUTPUT<br><span style="display:inline-block;margin-top:4px;padding:3px 8px;background:#eee;border:1px solid #888">Stereo Out</span></div>
+          <div style="text-align:center"><audio-ui-knob value="100" min="0" max="100" step="1" size="xs" style="transform:scale(0.8);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="font-size:8px;font-weight:700;color:#222">OUT</div></div>
+        </div>
       </div>
       <div style="text-align:center;padding:8px 0;background:#d65f5f;border-top:4px solid #d65f5f;font-size:12px;font-weight:700">MASTER</div>
     </div>`;
