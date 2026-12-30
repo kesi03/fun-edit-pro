@@ -556,7 +556,8 @@ function renderMixer(){
   const master = `
     <div style="width:240px;min-width:240px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:#d65f5f;padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">MASTER</div>
-      ${sec('m-input','INPUT',`<div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${Math.round(masterGain*100)}%</span></div>
+      ${sec('m-input','INPUT',`<div style="font-size:10px;font-weight:700;margin-bottom:4px">Master Output</div>
+        <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${Math.round(masterGain*100)}%</span></div>
         <div style="display:flex;justify-content:center;padding:4px 0"><audio-ui-knob data-mix="mastergainknob" value="${Math.round(masterGain*100)}" min="0" max="150" step="1" size="sm"></audio-ui-knob></div>`,'#d2d4d5')}
       ${sec('m-comp','DYNAMICS',`<div style="font-size:9px;font-weight:700;margin-bottom:6px;color:#333">COMPRESSOR</div>
         <svg viewBox="0 0 180 82" style="display:block;width:100%;max-width:180px;height:82px;margin:0 auto 16px;background:#f3ead0;border:2px solid #555;border-radius:4px;box-sizing:border-box">
