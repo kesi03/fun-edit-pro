@@ -87,10 +87,10 @@ app.innerHTML = `
     </div>
   </div>
   <div id="assignFxModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1002;align-items:center;justify-content:center">
-    <div style="width:min(560px,96vw);max-height:80vh;overflow:auto;background:#1f252d;color:#eee;border:1px solid #556;padding:12px;font:13px Tahoma,sans-serif">
+    <div style="width:min(720px,96vw);max-height:85vh;overflow:auto;background:#1f252d;color:#eee;border:1px solid #556;padding:12px;font:13px Tahoma,sans-serif">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b id="assignFxTitle">Assign Effect</b><button id="assignFxClose">X</button></div>
       <input id="assignFxSearch" placeholder="Search effects..." style="width:100%;margin-bottom:8px;padding:6px;background:#111;color:#eee;border:1px solid #555" />
-      <div id="assignFxList" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div>
+      <div id="assignFxList" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:60vh;overflow:auto;padding-right:4px"></div>
       <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button id="assignFxClear">Clear Slot</button><button id="assignFxCancel">Cancel</button></div>
     </div>
   </div>
@@ -452,7 +452,12 @@ function openAssignEffectDialog(target:{kind:'return'; index:number} | {kind:'tr
   const render=(q='')=>{
     const ql=q.trim().toLowerCase();
     const items=[...builtinEffects.map(e=>({id:e.id,name:e.name,cat:e.manifest.category||'Effects',kind:'builtin' as const})), ...loadedPlugins.map(p=>({id:p.id,name:p.name,cat:p.manifest.category||'Plugins',kind:'plugin' as const}))].filter(x=>!ql || x.name.toLowerCase().includes(ql) || x.cat.toLowerCase().includes(ql) || x.id.toLowerCase().includes(ql));
-    list.innerHTML = items.map(x=>`<button data-assignfx="${x.id}" style="text-align:left;padding:8px;background:#2a313a;color:#eee;border:1px solid #556;cursor:pointer"><div style="font-weight:700;font-size:12px">${x.name}</div><div style="font-size:10px;color:#aab">${x.cat} • ${x.kind}</div></button>`).join('') || '<div style="color:#aaa">No effects found</div>';
+    const cats = new Map<string, typeof items>();
+    for(const it of items){ const k=it.cat; if(!cats.has(k)) cats.set(k,[] as any); (cats.get(k) as any).push(it); }
+    list.innerHTML = [...cats.entries()].map(([cat,arr])=>`
+      <div style="grid-column:1/-1;margin-top:6px;font-size:11px;font-weight:700;color:#9fd3ff;border-bottom:1px solid #445;padding-bottom:3px">${cat}</div>
+      ${(arr as any).map((x:any)=>`<button data-assignfx="${x.id}" style="text-align:left;padding:8px 10px;background:#2a313a;color:#eee;border:1px solid #556;cursor:pointer;min-height:44px"><div style="font-weight:700;font-size:13px;color:#fff">${x.name}</div><div style="font-size:10px;color:#aab">${x.kind}</div></button>`).join('')}
+    `).join('') || '<div style="color:#aaa">No effects found</div>';
     list.querySelectorAll('[data-assignfx]').forEach(btn=>btn.addEventListener('click', ()=>{
       const id=(btn as HTMLElement).dataset.assignfx!;
       if(!assignFxTarget) return;
