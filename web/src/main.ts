@@ -451,7 +451,7 @@ function openAssignEffectDialog(target:{kind:'return'; index:number} | {kind:'tr
   title.textContent = target.kind==='return' ? `Assign Effect to Return ${target.index+1}` : target.kind==='masterInsert' ? `Assign Effect to Master Insert ${target.slot+1}` : `Assign Effect to Track ${target.track+1} Insert ${target.slot+1}`;
   const render=(q='')=>{
     const ql=q.trim().toLowerCase();
-    const items=[...builtInEffects.map(e=>({id:e.id,name:e.name,cat:e.manifest.category||'Effects',kind:'builtin' as const})), ...loadedPlugins.map(p=>({id:p.id,name:p.name,cat:p.manifest.category||'Plugins',kind:'plugin' as const}))].filter(x=>!ql || x.name.toLowerCase().includes(ql) || x.cat.toLowerCase().includes(ql) || x.id.toLowerCase().includes(ql));
+    const items=[...builtInEffects.map(e=>({id:e.manifest.id,name:e.manifest.name,cat:e.manifest.category||'Effects',kind:'builtin' as const})), ...loadedPlugins.map(p=>({id:p.manifest.id,name:p.manifest.name,cat:p.manifest.category||'Plugins',kind:'plugin' as const}))].filter(x=>!ql || (x.name||'').toLowerCase().includes(ql) || (x.cat||'').toLowerCase().includes(ql) || (x.id||'').toLowerCase().includes(ql));
     const cats = new Map<string, typeof items>();
     for(const it of items){ const k=it.cat; if(!cats.has(k)) cats.set(k,[] as any); (cats.get(k) as any).push(it); }
     list.innerHTML = [...cats.entries()].map(([cat,arr])=>`
