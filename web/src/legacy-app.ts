@@ -9,6 +9,7 @@ type Clip = { name: string; buffer: AudioBuffer; start: number } // start in sec
 type Track = { name: string; clips: Clip[]; gain: number; pan: number; mute: boolean; solo: boolean }
 
 export function initLegacyApp(app: HTMLElement){
+  (window as any).__funLegacy = (window as any).__funLegacy || {};
 app.innerHTML = `
   <div class="menu" id="menuBar">
     <span class="menu-item" data-menu="file"><b>File</b></span>
@@ -1290,6 +1291,7 @@ async function listPluginSlots(): Promise<PluginSlot[]>{ const db=await openPlug
 async function deletePluginSlot(id:string){ const db=await openPluginDb(); await new Promise<void>((res,rej)=>{ const tx=db.transaction(PLUGIN_STORE,'readwrite'); tx.objectStore(PLUGIN_STORE).delete(id); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); db.close(); }
 
 async function openPluginManager(){
+  (window as any).__funLegacy.openPluginManager = openPluginManager;
   const modal=document.getElementById('pluginMgrModal') as HTMLDivElement;
   const list=document.getElementById('pluginMgrList') as HTMLDivElement;
   const close=()=>{ modal.style.display='none'; };

@@ -15,6 +15,7 @@ import { initLegacyApp } from './legacy-app'
 
 function clickId(id: string) { (document.getElementById(id) as HTMLElement | null)?.click() }
 function clickSel(sel: string) { (document.querySelector(sel) as HTMLElement | null)?.click() }
+function openPluginManager() { const f=(window as any).__funLegacy?.openPluginManager; if (f) void f(); else clickId('btnPluginManager') }
 
 export function App() {
   const ref = useRef<HTMLDivElement>(null)
@@ -56,7 +57,7 @@ export function App() {
           <Tooltip title="Record"><IconButton size="small" sx={{ color: '#ff7a7a' }} onClick={()=>clickId('btnRecord')}><FiberManualRecordIcon fontSize="small" /></IconButton></Tooltip>
           <Tooltip title="Loop"><IconButton size="small" color="inherit" onClick={()=>clickId('btnLoop')}><LoopIcon fontSize="small" /></IconButton></Tooltip>
           <Box sx={{ flex: 1 }} />
-          <Tooltip title="Plugin Manager"><IconButton size="small" color="inherit" onClick={()=>clickId('btnPluginManager')}><ExtensionIcon fontSize="small" /></IconButton></Tooltip>
+          <Tooltip title="Plugin Manager"><IconButton size="small" color="inherit" onClick={openPluginManager}><ExtensionIcon fontSize="small" /></IconButton></Tooltip>
           <Tooltip title="Cut"><IconButton size="small" color="inherit" onClick={()=>doMenu('edit','cut')}><ContentCutIcon fontSize="small" /></IconButton></Tooltip>
           <Tooltip title="Copy"><IconButton size="small" color="inherit" onClick={()=>doMenu('edit','copy')}><ContentCopyIcon fontSize="small" /></IconButton></Tooltip>
           <Tooltip title="Paste"><IconButton size="small" color="inherit" onClick={()=>doMenu('edit','paste')}><ContentPasteIcon fontSize="small" /></IconButton></Tooltip>
@@ -68,6 +69,8 @@ export function App() {
         <MenuItem onClick={()=>{closeAll(); clickId('btnOpen')}}>Open Audio...</MenuItem>
         <MenuItem onClick={()=>{closeAll(); clickId('btnSaveProject')}}>Save Project</MenuItem>
         <MenuItem onClick={()=>{closeAll(); clickId('btnLoadProject')}}>Load Project</MenuItem>
+        <Divider />
+        <MenuItem onClick={()=>{closeAll(); openPluginManager()}}>Plugin Manager...</MenuItem>
         <Divider />
         <MenuItem onClick={()=>{closeAll(); clickId('btnExport')}}>Export Mixdown...</MenuItem>
       </Menu>
@@ -90,7 +93,7 @@ export function App() {
         <MenuItem onClick={()=>doMenu('view','zoomOut')}>Zoom Out</MenuItem>
       </Menu>
       <Menu anchorEl={fxAnchor} open={!!fxAnchor} onClose={closeAll}>
-        <MenuItem onClick={()=>{closeAll(); clickId('btnPluginManager')}}>Plugin Manager...</MenuItem>
+        <MenuItem onClick={()=>{closeAll(); openPluginManager()}}>Plugin Manager...</MenuItem>
         <Divider />
         <MenuItem onClick={()=>doMenu('effects','amplify')}>Amplify / Gain</MenuItem>
         <MenuItem onClick={()=>doMenu('effects','normalize')}>Normalize</MenuItem>
@@ -99,7 +102,7 @@ export function App() {
         <MenuItem onClick={()=>doMenu('effects','fadeOut')}>Fade Out</MenuItem>
       </Menu>
 
-      <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+      <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', '& #menuBar': { display: 'none' } }}>
         <div ref={ref} style={{ height: '100%' }} />
       </Box>
     </Box>
