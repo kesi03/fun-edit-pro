@@ -528,15 +528,15 @@ function renderMixer(){
     const panText = t.pan===0 ? 'PAN C' : (t.pan<0 ? `PAN L ${Math.abs(Math.round(t.pan*100))}` : `PAN R ${Math.round(t.pan*100)}`);
     const panA = t.pan*135;
     const sendsState = ensureSends(i);
-    const sendCell = (s:any,n:number)=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:5px;min-width:0">
-      <span style="width:10px;font-weight:700;color:#222">${n+1}</span>
-      <audio-ui-knob data-send="level" data-i="${i}" data-n="${n}" value="${Math.round(s.level*100)}" min="0" max="100" step="1" size="xs" style="transform:scale(0.64);transform-origin:left center;margin:-8px -12px -8px -6px"></audio-ui-knob>
-      <div style="display:flex;flex-direction:column;gap:2px;justify-content:center;margin-left:2px">
-        <button data-send="pre" data-i="${i}" data-n="${n}" style="padding:1px 3px;font-size:6px;line-height:1.1;background:${s.pre?'#d8b84a':'#cfd2d4'};color:#222;font-weight:700;min-width:28px;border:1px solid #777">PRE</button>
-        <button data-send="active" data-i="${i}" data-n="${n}" style="padding:1px 3px;font-size:6px;line-height:1.1;background:${s.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:28px;border:1px solid #777">ACT</button>
+    const sendCell = (s:any,n:number)=>`<div style="display:flex;align-items:center;gap:8px;font-size:10px;margin-bottom:6px;min-width:0">
+      <span style="width:12px;font-weight:700;color:#222">${n+1}</span>
+      <audio-ui-knob data-send="level" data-i="${i}" data-n="${n}" value="${Math.round(s.level*100)}" min="0" max="100" step="1" size="sm"></audio-ui-knob>
+      <div style="display:flex;gap:4px;justify-content:center;margin-left:auto">
+        <button data-send="pre" data-i="${i}" data-n="${n}" style="padding:3px 6px;font-size:8px;line-height:1.1;background:${s.pre?'#d8b84a':'#cfd2d4'};color:#222;font-weight:700;min-width:34px;border:1px solid #777">PRE</button>
+        <button data-send="active" data-i="${i}" data-n="${n}" style="padding:3px 6px;font-size:8px;line-height:1.1;background:${s.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:34px;border:1px solid #777">ACT</button>
       </div>
     </div>`;
-    const sends = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 6px">${sendsState.map((s,n)=>sendCell(s,n)).join('')}</div>`;
+    const sends = `<div style="display:flex;flex-direction:column;gap:2px">${sendsState.map((s,n)=>sendCell(s,n)).join('')}</div>`;
     const insState = ensureTrackInserts(i);
     const inserts = insState.map((s,si)=>{ const fx=s.effectId?getEffectById(s.effectId):null; return `<div data-insert="${i}" data-slot="${si}" style="font-size:10px;background:${fx?'#dbe7f3':'#e7e7e7'};border:1px solid #888;padding:4px;${si===0?'margin-bottom:4px;':''}cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${fx?(fx.manifest?.name||fx.name||'Effect'):'+ Add effect'}</div>`; }).join('');
     const inputSec = `<div style="font-size:10px;font-weight:700;margin-bottom:4px">${i+1}. ${t.name}</div>
@@ -555,10 +555,10 @@ function renderMixer(){
           <circle cx="90" cy="76" r="6" fill="#222"></circle>
         </svg>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;justify-items:center;align-items:start;padding:2px 4px">
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="thresholdDb" value="-18" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="ratio" value="4" min="1" max="20" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">RATIO</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">MAKEUP</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.hardlimit" data-param="thresholdDb" value="-1" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">LIMIT</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="thresholdDb" value="-18" min="-60" max="0" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="ratio" value="4" min="1" max="20" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">RATIO</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">MAKEUP</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.hardlimit" data-param="thresholdDb" value="-1" min="-60" max="0" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">LIMIT</div></div>
         </div>
         <div style="display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap">
           <button data-openfx="cep.compressor" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">COMP</button>
@@ -566,8 +566,8 @@ function renderMixer(){
         </div>
         <div style="font-size:9px;font-weight:700;margin:10px 0 6px;color:#333">GATE / EXPANDER</div>
         <div style="display:flex;gap:14px;justify-content:space-around;align-items:flex-start;padding:2px 4px">
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noisegate" data-param="thresholdDb" value="-40" min="-90" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noise_reduction" data-param="attenDb" value="-20" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">RANGE</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noisegate" data-param="thresholdDb" value="-40" min="-90" max="0" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noise_reduction" data-param="attenDb" value="-20" min="-60" max="0" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">RANGE</div></div>
         </div>
         <div style="display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap">
           <button data-openfx="cep.noisegate" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">GATE</button>
@@ -576,12 +576,12 @@ function renderMixer(){
       ${sec(`t${i}-eq`,'EQ',`
         <button data-eqgraph="1" style="display:block;margin:0 auto 6px;background:#111;color:#9f9;padding:2px 8px;border:1px solid #555;font-size:9px">EQ GRAPH</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;justify-items:center;align-items:start">
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="highDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>HF dB</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="freq" value="3000" min="200" max="12000" step="10" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>kHz</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="midDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>MF dB</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="q" value="1" min="0.2" max="10" step="0.1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>Q</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="lowDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>LF dB</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="gainDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>GAIN</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="highDb" value="0" min="-18" max="18" step="1" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>HF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="freq" value="3000" min="200" max="12000" step="10" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>kHz</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="midDb" value="0" min="-18" max="18" step="1" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>MF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="q" value="1" min="0.2" max="10" step="0.1" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>Q</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="lowDb" value="0" min="-18" max="18" step="1" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>LF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="gainDb" value="0" min="-18" max="18" step="1" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>GAIN</div></div>
         </div>
         <div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap">
           <button data-openfx="cep.eq3" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">3-BAND</button>
@@ -629,10 +629,10 @@ function renderMixer(){
           <circle cx="90" cy="76" r="6" fill="#222"></circle>
         </svg>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;justify-items:center;align-items:start;padding:2px 4px">
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="thresholdDb" value="-18" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="ratio" value="4" min="1" max="20" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">RATIO</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">MAKEUP</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.hardlimit" data-param="thresholdDb" value="-1" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">LIMIT</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="thresholdDb" value="-18" min="-60" max="0" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="ratio" value="4" min="1" max="20" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">RATIO</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">MAKEUP</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.hardlimit" data-param="thresholdDb" value="-1" min="-60" max="0" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">LIMIT</div></div>
         </div>
         <div style="display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap">
           <button data-openfx="cep.compressor" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">COMP</button>
@@ -640,8 +640,8 @@ function renderMixer(){
         </div>
         <div style="font-size:9px;font-weight:700;margin:10px 0 6px;color:#333">GATE / EXPANDER</div>
         <div style="display:flex;gap:14px;justify-content:space-around;align-items:flex-start;padding:2px 4px">
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noisegate" data-param="thresholdDb" value="-40" min="-90" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noise_reduction" data-param="attenDb" value="-20" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">RANGE</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noisegate" data-param="thresholdDb" value="-40" min="-90" max="0" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noise_reduction" data-param="attenDb" value="-20" min="-60" max="0" step="1" size="sm" style="transform:scale(0.85);transform-origin:top center;margin:-2px -6px -6px -6px"></audio-ui-knob><div style="margin-top:2px">RANGE</div></div>
         </div>
         <div style="display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap">
           <button data-openfx="cep.noisegate" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">GATE</button>
@@ -650,12 +650,12 @@ function renderMixer(){
       ${sec('m-eq','EQ',`
         <button data-eqgraph="1" style="display:block;margin:0 auto 6px;background:#111;color:#9f9;padding:2px 8px;border:1px solid #555;font-size:9px">EQ GRAPH</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;justify-items:center;align-items:start">
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="highDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>HF dB</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="freq" value="3000" min="200" max="12000" step="10" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>kHz</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="midDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>MF dB</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="q" value="1" min="0.2" max="10" step="0.1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>Q</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="lowDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>LF dB</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="gainDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>GAIN</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="highDb" value="0" min="-18" max="18" step="1" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>HF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="freq" value="3000" min="200" max="12000" step="10" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>kHz</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="midDb" value="0" min="-18" max="18" step="1" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>MF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="q" value="1" min="0.2" max="10" step="0.1" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>Q</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="lowDb" value="0" min="-18" max="18" step="1" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>LF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="gainDb" value="0" min="-18" max="18" step="1" size="sm" style="transform:scale(0.78);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>GAIN</div></div>
         </div>
         <div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap">
           <button data-openfx="cep.eq3" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">3-BAND</button>
@@ -663,14 +663,14 @@ function renderMixer(){
           <button data-openfx="cep.bassboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LOW</button>
           <button data-openfx="cep.trebleboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">HIGH</button>
         </div>`, '#cfd2d3')}
-      ${sec('m-ret','FX RETURNS',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 6px">${masterReturns.map((r,n)=>{ const fx=r.effectId?getEffectById(r.effectId):null; const label=fx?(fx.manifest?.name||fx.name||'FX'):`Return ${n+1}`; return `<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:5px;min-width:0">
-          <span style="width:10px;font-weight:700;color:#222">${n+1}</span>
-          <audio-ui-knob data-returnlevel="${n}" value="${Math.round((r.level??0.8)*100)}" min="0" max="100" step="1" size="xs" style="transform:scale(0.64);transform-origin:left center;margin:-8px -12px -8px -6px"></audio-ui-knob>
-          <div style="display:flex;flex-direction:column;gap:2px;justify-content:center;margin-left:2px;min-width:62px">
-            <button data-returnfx="${n}" title="${label}" style="padding:2px 4px;font-size:7px;line-height:1.1;background:${fx?'#7ec8ff':'#d8d8d8'};color:#111;font-weight:700;min-width:62px;max-width:72px;border:1px solid #777;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fx?(fx.manifest?.name||fx.name||'FX'):'FX'}</button>
-            <div style="display:flex;gap:2px">
-              <button data-returnassign="${n}" title="Assign effect" style="padding:1px 3px;font-size:6px;line-height:1.1;background:#d0d0d0;color:#222;font-weight:700;min-width:28px;border:1px solid #777">SET</button>
-              <button data-returnact="${n}" style="padding:1px 3px;font-size:6px;line-height:1.1;background:${r.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:28px;border:1px solid #777">ACT</button>
+      ${sec('m-ret','FX RETURNS',`<div style="display:flex;flex-direction:column;gap:2px">${masterReturns.map((r,n)=>{ const fx=r.effectId?getEffectById(r.effectId):null; const label=fx?(fx.manifest?.name||fx.name||'FX'):`Return ${n+1}`; return `<div style="display:flex;align-items:center;gap:8px;font-size:10px;margin-bottom:6px;min-width:0">
+          <span style="width:12px;font-weight:700;color:#222">${n+1}</span>
+          <audio-ui-knob data-returnlevel="${n}" value="${Math.round((r.level??0.8)*100)}" min="0" max="100" step="1" size="sm"></audio-ui-knob>
+          <div style="display:flex;flex-direction:column;gap:2px;justify-content:center;margin-left:auto;min-width:72px">
+            <button data-returnfx="${n}" title="${label}" style="padding:3px 6px;font-size:8px;line-height:1.1;background:${fx?'#7ec8ff':'#d8d8d8'};color:#111;font-weight:700;min-width:72px;max-width:90px;border:1px solid #777;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fx?(fx.manifest?.name||fx.name||'FX'):'FX'}</button>
+            <div style="display:flex;gap:4px">
+              <button data-returnassign="${n}" title="Assign effect" style="padding:3px 6px;font-size:8px;line-height:1.1;background:#d0d0d0;color:#222;font-weight:700;min-width:34px;border:1px solid #777">SET</button>
+              <button data-returnact="${n}" style="padding:3px 6px;font-size:8px;line-height:1.1;background:${r.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:34px;border:1px solid #777">ACT</button>
             </div>
           </div>
         </div>`; }).join('')}</div>`,'#c5c8c9')}
