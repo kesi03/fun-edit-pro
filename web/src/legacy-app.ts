@@ -272,7 +272,6 @@ function draw() {
       const y = rulerH + ti*laneH
       ctx.fillStyle = ti===selectedTrack ? '#243f68' : '#182a46'
       ctx.fillRect(0,y,canvas.width,laneH-2)
-      ctx.fillStyle = '#dbe7ff'; ctx.font = '12px Tahoma'; ctx.fillText(`${t.name}  ${t.mute?'[M]':''}${t.solo?'[S]':''}`, 6, y+14)
       for (const c of t.clips) {
         const x = xForTime(c.start)
         const w = Math.max(2, c.buffer.duration * pxPerSec)
@@ -320,6 +319,7 @@ function refreshList() {
     setPan: (i:number,v:number)=>{ tracks[i].pan=v; refreshList(); draw(); },
     toggleMute: (i:number)=>{ tracks[i].mute=!tracks[i].mute; refreshList(); draw(); },
     toggleSolo: (i:number)=>{ tracks[i].solo=!tracks[i].solo; refreshList(); draw(); },
+    toggleArm: (i:number)=>{ (tracks[i] as any).armed=!(tracks[i] as any).armed; refreshList(); draw(); },
   };
   const ui=(window as any).__funUi;
   if (ui?.renderTrackListReact) { ui.renderTrackListReact(L.getTrackListSnapshot(), L.trackListActions); if(viewMode==='mixer') renderMixer(); return; }

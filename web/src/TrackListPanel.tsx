@@ -57,33 +57,39 @@ export function TrackListPanel() {
   const refresh = () => { try { setSnap((window as any).__funLegacy?.getTrackListSnapshot?.() || {}) } catch {} }
 
   const content = (
-    <Stack spacing={1}>
-      {tracks.map((t:any,i:number)=>{
-        if (t?.kind === 'group' || t?.kind === 'parallel' || t?.busId) return null
-        const accent = trackColors[i % trackColors.length]
-        return (
-          <Card key={i} elevation={3} onClick={()=>{ actions.selectTrack(i); refresh() }} sx={{ bgcolor: t.mute ? '#8a8d8f' : '#b8bbbc', color:'#111', border: i===selectedTrack ? '2px solid #d22' : '1px solid #777', '& .MuiTypography-root':{ color:'#111' } }}>
-            <CardHeader title={`${i+1}. ${t.name || `Track ${i+1}`}`} sx={{ py:0.5, px:1, minHeight:36, bgcolor: accent, borderBottom:'1px solid #777', '& .MuiCardHeader-title':{ fontSize:12, fontWeight:800, color:'#111' } }} />
-            <CardContent sx={{ p:1, '&:last-child':{ pb:1 } }}>
-              <Stack spacing={1}>
-                <Typography variant="caption" sx={{ fontSize:10, color:'#222' }}>{(t.clips?.length||0)} clip(s)</Typography>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Knob label="VOL" value={Math.round((t.gain ?? 0.8)*100)} min={0} max={150} onChange={(v)=>{ actions.setGain(i, v/100); refresh() }} />
-                  <Lcd value={Number(t.gain ?? 0.8).toFixed(2)} />
-                  <Box sx={{ flex:1 }} />
-                  <Knob label="PAN" value={Math.round((t.pan ?? 0)*100)} min={-100} max={100} onChange={(v)=>{ actions.setPan(i, v/100); refresh() }} />
-                  <Lcd value={Number(t.pan ?? 0).toFixed(2)} />
-                </Stack>
-                <ButtonGroup size="small" variant="contained" fullWidth sx={{ '& .MuiButton-root':{ minHeight:24, py:0, fontSize:10, fontWeight:700 } }}>
-                  <Button color="warning" aria-pressed={!!t.mute} data-active={t.mute?'1':'0'} onClick={(e)=>{ e.stopPropagation(); actions.toggleMute(i); refresh() }} sx={{ opacity: t.mute ? 1 : 0.7 }}>M</Button>
-                  <Button color="success" aria-pressed={!!t.solo} data-active={t.solo?'1':'0'} onClick={(e)=>{ e.stopPropagation(); actions.toggleSolo(i); refresh() }} sx={{ opacity: t.solo ? 1 : 0.7 }}>S</Button>
-                </ButtonGroup>
-              </Stack>
-            </CardContent>
-          </Card>
-        )
-      })}
-    </Stack>
+    <Card elevation={2} sx={{ bgcolor:'#d7dadd', color:'#111', border:'1px solid #8f9498' }}>
+      <CardHeader title="Tracks" sx={{ py:0.75, px:1, bgcolor:'#c7cbcf', borderBottom:'1px solid #8f9498', '& .MuiCardHeader-title':{ fontSize:13, fontWeight:800, color:'#111' } }} />
+      <CardContent sx={{ p:1, '&:last-child':{ pb:1 } }}>
+        <Stack spacing={1}>
+          {tracks.map((t:any,i:number)=>{
+            if (t?.kind === 'group' || t?.kind === 'parallel' || t?.busId) return null
+            const accent = trackColors[i % trackColors.length]
+            return (
+              <Card key={i} elevation={3} onClick={()=>{ actions.selectTrack(i); refresh() }} sx={{ bgcolor: t.mute ? '#8a8d8f' : '#b8bbbc', color:'#111', border: i===selectedTrack ? '2px solid #d22' : '1px solid #777', '& .MuiTypography-root':{ color:'#111' } }}>
+                <CardHeader title={`${i+1}. ${t.name || `Track ${i+1}`}`} sx={{ py:0.5, px:1, minHeight:36, bgcolor: accent, borderBottom:'1px solid #777', '& .MuiCardHeader-title':{ fontSize:12, fontWeight:800, color:'#111' } }} />
+                <CardContent sx={{ p:1, '&:last-child':{ pb:1 } }}>
+                  <Stack spacing={1}>
+                    <Typography variant="caption" sx={{ fontSize:10, color:'#222' }}>{(t.clips?.length||0)} clip(s)</Typography>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Knob label="VOL" value={Math.round((t.gain ?? 0.8)*100)} min={0} max={150} onChange={(v)=>{ actions.setGain(i, v/100); refresh() }} />
+                      <Lcd value={Number(t.gain ?? 0.8).toFixed(2)} />
+                      <Box sx={{ flex:1 }} />
+                      <Knob label="PAN" value={Math.round((t.pan ?? 0)*100)} min={-100} max={100} onChange={(v)=>{ actions.setPan(i, v/100); refresh() }} />
+                      <Lcd value={Number(t.pan ?? 0).toFixed(2)} />
+                    </Stack>
+                    <ButtonGroup size="small" variant="contained" fullWidth sx={{ '& .MuiButton-root':{ minHeight:24, py:0, fontSize:10, fontWeight:700 } }}>
+                      <Button color={t.armed ? 'error' : 'inherit'} aria-pressed={!!t.armed} data-active={t.armed?'1':'0'} onClick={(e)=>{ e.stopPropagation(); actions.toggleArm?.(i); refresh() }} sx={{ opacity: t.armed ? 1 : 0.75 }}>R</Button>
+                      <Button color="warning" aria-pressed={!!t.mute} data-active={t.mute?'1':'0'} onClick={(e)=>{ e.stopPropagation(); actions.toggleMute(i); refresh() }} sx={{ opacity: t.mute ? 1 : 0.7 }}>M</Button>
+                      <Button color="success" aria-pressed={!!t.solo} data-active={t.solo?'1':'0'} onClick={(e)=>{ e.stopPropagation(); actions.toggleSolo(i); refresh() }} sx={{ opacity: t.solo ? 1 : 0.7 }}>S</Button>
+                    </ButtonGroup>
+                  </Stack>
+                </CardContent>
+              </Card>
+            )
+          })}
+        </Stack>
+      </CardContent>
+    </Card>
   )
 
   return createPortal(content, target)
