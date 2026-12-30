@@ -1286,6 +1286,38 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
           }
           return;
         }
+        // FUPI (Fun Universal Plugin Interface) draft: block-based interleaved ABI
+        if(typeof exp.fun_get_abi_version === 'function' && typeof exp.fun_create === 'function' && typeof exp.fun_prepare === 'function' && typeof exp.fun_process === 'function' && exp.memory){
+          const abiVer = Number(exp.fun_get_abi_version());
+          if(abiVer === 1){
+            if(!(exp as any).__fupi){
+              const inst = exp.fun_create();
+              const maxFrames = 4096;
+              const chCount = Math.max(1, channels.length);
+              const bytes = maxFrames * chCount * 4;
+              const inPtr = exp.fun_alloc ? exp.fun_alloc(bytes) : 0;
+              const outPtr = exp.fun_alloc ? exp.fun_alloc(bytes) : 0;
+              exp.fun_prepare(inst, ctx.sampleRate, maxFrames, chCount);
+              (exp as any).__fupi = { inst, maxFrames, chCount, inPtr, outPtr };
+            }
+            const st = (exp as any).__fupi;
+            if(typeof exp.fun_set_parameter === 'function') {
+              const linear = Math.pow(10, gainDb/20);
+              exp.fun_set_parameter(st.inst, 0, linear); // convention: param 0 = primary gain (linear)
+            }
+            const frames = channels[0]?.length || 0;
+            const chCount = channels.length || 1;
+            for(let offset=0; offset<frames; offset += st.maxFrames){
+              const n = Math.min(st.maxFrames, frames-offset);
+              const inp = new Float32Array(exp.memory.buffer, st.inPtr, n*chCount);
+              for(let c=0;c<chCount;c++){ const d=channels[c]; for(let i=0;i<n;i++) inp[i*chCount+c]=d[offset+i]||0; }
+              exp.fun_process(st.inst, st.inPtr, st.outPtr, n);
+              const out = new Float32Array(exp.memory.buffer, st.outPtr, n*chCount);
+              for(let c=0;c<chCount;c++){ const d=channels[c]; for(let i=0;i<n;i++) d[offset+i]=out[i*chCount+c]||0; }
+            }
+            return;
+          }
+        }
         if(!exp.memory){
           const g = Math.pow(10, gainDb/20);
           for(const d of channels) for(let i=0;i<d.length;i++) d[i]*=g;
