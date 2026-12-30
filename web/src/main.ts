@@ -551,9 +551,12 @@ function renderMixer(){
   }).join('');
 
   const master = `
-    <div style="width:180px;min-width:180px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
+    <div style="width:240px;min-width:240px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:#d65f5f;padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">MASTER</div>
-      ${sec('m-comp','COMPRESSOR',`<svg viewBox="0 0 180 82" style="display:block;width:100%;max-width:180px;height:82px;margin:0 auto 16px;background:#f3ead0;border:2px solid #555;border-radius:4px;box-sizing:border-box">
+      ${sec('m-input','INPUT',`<div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>MASTER GAIN</span><span>${Math.round(masterGain*100)}%</span></div>
+        <input data-mix="master" type="range" min="0" max="1.5" step="0.01" value="${masterGain}" style="width:100%">`,'#d2d4d5')}
+      ${sec('m-comp','DYNAMICS',`<div style="font-size:9px;font-weight:700;margin-bottom:6px;color:#333">COMPRESSOR</div>
+        <svg viewBox="0 0 180 82" style="display:block;width:100%;max-width:180px;height:82px;margin:0 auto 16px;background:#f3ead0;border:2px solid #555;border-radius:4px;box-sizing:border-box">
           <path d="M25 56 Q90 8 155 56" fill="none" stroke="#333" stroke-width="2"></path>
           <g font-size="9" font-weight="700" text-anchor="middle" fill="#111"><text x="22" y="47">0</text><text x="47" y="32">4</text><text x="72" y="25">8</text><text x="108" y="25">12</text><text x="133" y="32">16</text><text x="158" y="47">20</text><text x="90" y="68">dB GR</text></g>
           <line x1="90" y1="76" x2="58" y2="40" stroke="#c22" stroke-width="2"></line>
@@ -565,10 +568,12 @@ function renderMixer(){
         <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>MAKEUP</div></div>
         <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.hardlimit" data-param="thresholdDb" value="-1" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>LIMIT</div></div>
       </div>
-      <div style="display:flex;gap:4px;justify-content:center;margin-top:8px"><button data-openfx="cep.compressor" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">COMP</button><button data-openfx="cep.hardlimit" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LIMIT</button></div>`,'#c8cbcd')}
+      <div style="display:flex;gap:4px;justify-content:center;margin-top:8px"><button data-openfx="cep.compressor" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">COMP</button><button data-openfx="cep.hardlimit" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LIMIT</button></div>`,'#d7d9da')}
+      ${sec('m-eq','EQ',`<div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap"><button data-openfx="cep.eq3" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">3-BAND</button><button data-openfx="cep.parametric_eq" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">PARA</button><button data-eqgraph="1" style="padding:3px 6px;font-size:8px;background:#111;color:#9f9;font-weight:700;border:1px solid #555">GRAPH</button></div>`,'#cfd2d3')}
+      ${sec('m-sends','FX SENDS',`<div style="font-size:10px;color:#333">Master sends (routing next)</div>`,'#c5c8c9')}
       ${sec('m-ins','INSERTS',`<div data-insert="master" data-slot="0" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px;cursor:pointer">+ Add effect</div>
         <div data-insert="master" data-slot="1" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;cursor:pointer">+ Add effect</div>`,'#bfc2c3')}
-      ${sec('m-ret','FX RETURNS',[1,2,3,4].map(n=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px"><span style="width:10px">${n}</span><div style="flex:1;background:#e7e7e7;border:1px solid #888;padding:3px">Return ${n}</div><div style="width:18px;height:18px;border-radius:50%;background:#555;border:2px solid #333"></div></div>`).join(''),'#bfc2c3')}
+      ${sec('m-ret','FX RETURNS',[1,2,3,4,5,6,7,8].map(n=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px"><span style="width:10px">${n}</span><div style="flex:1;background:#e7e7e7;border:1px solid #888;padding:3px">Return ${n}</div><div style="width:18px;height:18px;border-radius:50%;background:#555;border:2px solid #333"></div></div>`).join(''),'#bfc2c3')}
       <div style="margin-top:auto;padding:10px 8px;background:#9ea2a5;display:flex;flex-direction:column;align-items:center;gap:8px">
         <div style="font-size:10px;font-weight:700">PAN C</div>
         <div style="width:34px;height:34px;border-radius:50%;background:#444;border:3px solid #222"></div>
