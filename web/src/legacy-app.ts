@@ -594,9 +594,14 @@ function renderMixer(){
     openEqGraph:()=>openEqGraph(),
     getFxParam:(scope:string,fx:string,param:string,def:number)=>Number(fxParamState[fxKey(scope,fx,param)] ?? def),
     setFxParam:(scope:string,fx:string,param:string,value:number)=>{ fxParamState[fxKey(scope,fx,param)]=value; },
-    setTrackOutput:(i:number,value:string)=>{
+    setTrackOutput: async (i:number,value:string)=>{
+      const askName = async (title:string, label:string, def:string) => {
+        const ui = (window as any).__funUi;
+        if (ui?.promptName) return await ui.promptName({ title, label, defaultValue: def });
+        return prompt(title, def);
+      };
       if (value === '__create_group__') {
-        const name = prompt('Group channel name:', `Group ${(mixerGroups.length||0)+1}`);
+        const name = await askName('Create Group Channel', 'Group name', `Group ${(mixerGroups.length||0)+1}`);
         if (!name) { renderMixer(); return; }
         const id = `group:${Date.now()}`;
         mixerGroups.push({ id, name });
@@ -605,7 +610,7 @@ function renderMixer(){
         refreshList(); renderMixer(); return;
       }
       if (value === '__create_parallel__') {
-        const name = prompt('Parallel channel name:', `Parallel ${(mixerParallels.length||0)+1}`);
+        const name = await askName('Create Parallel Channel', 'Parallel channel name', `Parallel ${(mixerParallels.length||0)+1}`);
         if (!name) { renderMixer(); return; }
         const id = `parallel:${Date.now()}`;
         mixerParallels.push({ id, name });

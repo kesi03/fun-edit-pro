@@ -7,6 +7,7 @@ const fxHtml = "<div style=\"width:min(520px,94vw);background:#1b1f27;color:#eee
 export function LegacyDialogs() {
   const [assignOpen, setAssignOpen] = useState(false)
   const [fxOpen, setFxOpen] = useState(false)
+  const [namePrompt, setNamePrompt] = useState<{title:string; label:string; value:string; resolve:(v:string|null)=>void} | null>(null)
   useEffect(() => {
     ;(window as any).__funUi = (window as any).__funUi || {}
     const ui = (window as any).__funUi
@@ -14,7 +15,11 @@ export function LegacyDialogs() {
     ui.closeAssignFx = () => setAssignOpen(false)
     ui.openFx = () => setFxOpen(true)
     ui.closeFx = () => setFxOpen(false)
+    ui.promptName = (opts:{title?:string; label?:string; defaultValue?:string}) => new Promise<string|null>((resolve) => {
+      setNamePrompt({ title: opts?.title || 'Name', label: opts?.label || 'Name', value: opts?.defaultValue || '', resolve })
+    })
   }, [])
+  const closeName = (v:string|null) => { const r = namePrompt?.resolve; setNamePrompt(null); r?.(v) }
   return (
     <>
       <Dialog open={assignOpen} onClose={() => setAssignOpen(false)} maxWidth={false} PaperProps={{ sx: { bgcolor: 'transparent', boxShadow: 'none', overflow: 'visible', m: 2 } }}>
@@ -24,7 +29,20 @@ export function LegacyDialogs() {
       </Dialog>
       <Dialog open={fxOpen} onClose={() => setFxOpen(false)} maxWidth={false} PaperProps={{ sx: { bgcolor: 'transparent', boxShadow: 'none', overflow: 'visible', m: 2 } }}>
         <DialogContent sx={{ p: 0, overflow: 'visible' }}>
-          <div id="fxModal" style={{ display: fxOpen ? 'block' : 'none' }} dangerouslySetInnerHTML={{ __html: fxHtml }} />
+          <div id="fxModal" style={{ display: fxOpen ? 'flex' : 'none' }} dangerouslySetInnerHTML={{ __html: fxHtml }} />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!namePrompt} onClose={() => closeName(null)}>
+        <DialogContent sx={{ minWidth: 360, display:'flex', flexDirection:'column', gap:2 }}>
+          <div style={{ fontWeight:700, fontSize:16 }}>{namePrompt?.title || 'Name'}</div>
+          <label style={{ display:'flex', flexDirection:'column', gap:6, fontSize:13 }}>
+            <span>{namePrompt?.label || 'Name'}</span>
+            <input autoFocus value={namePrompt?.value || ''} onChange={(e)=>setNamePrompt(p=>p?{...p, value:e.target.value}:p)} style={{ padding:'10px', fontSize:14, border:'1px solid #888', borderRadius:4 }} onKeyDown={(e)=>{ if(e.key==='Enter') closeName(namePrompt?.value?.trim()||null); if(e.key==='Escape') closeName(null); }} />
+          </label>
+          <div style={{ display:'flex', justifyContent:'flex-end', gap:8 }}>
+            <button onClick={()=>closeName(null)}>Cancel</button>
+            <button onClick={()=>closeName(namePrompt?.value?.trim()||null)} style={{ fontWeight:700 }}>Create</button>
+          </div>
         </DialogContent>
       </Dialog>
     </>
