@@ -118,33 +118,77 @@ function renderMixdown(): AudioBuffer {
   const out = ac.createBuffer(2, len, ac.sampleRate)
   const anySolo = tracks.some(t => t.solo)
   const sendBuses = masterReturns.map(()=> ac.createBuffer(2, len, ac.sampleRate));
+  const trackBufs = tracks.map(()=> ac.createBuffer(2, len, ac.sampleRate));
+  const busIdToIndex = new Map<string, number>();
+  tracks.forEach((t:any, i:number) => { if (t.busId) busIdToIndex.set(String(t.busId), i); });
 
-  tracks.forEach((t, ti) => {
-    if (t.mute || (anySolo && !t.solo)) return
-    const trackBuf = ac.createBuffer(2, len, ac.sampleRate);
-    for (const c of t.clips) {
-      const start = Math.floor(c.start * ac.sampleRate)
-      const pan = Math.max(-1, Math.min(1, t.pan||0));
-      const lg = t.gain * (pan <= 0 ? 1 : 1 - pan);
-      const rg = t.gain * (pan >= 0 ? 1 : 1 + pan);
-      for (let ch=0; ch<2; ch++) {
-        const dst = trackBuf.getChannelData(ch)
-        const src = c.buffer.getChannelData(Math.min(ch, c.buffer.numberOfChannels-1))
-        const g = (ch===0 ? lg : rg);
-        for (let i=0; i<src.length && start+i < dst.length; i++) dst[start+i] += src[i] * g
+  // 1) render source buffers (clips + inserts + sends)
+  tracks.forEach((t:any, ti:number) => {
+    const sourceMuted = !!t.mute || (anySolo && !t.solo);
+    const trackBuf = trackBufs[ti];
+    if (!sourceMuted) {
+      for (const c of t.clips) {
+        const start = Math.floor(c.start * ac.sampleRate)
+        const pan = Math.max(-1, Math.min(1, t.pan||0));
+        const lg = t.gain * (pan <= 0 ? 1 : 1 - pan);
+        const rg = t.gain * (pan >= 0 ? 1 : 1 + pan);
+        for (let ch=0; ch<2; ch++) {
+          const dst = trackBuf.getChannelData(ch)
+          const src = c.buffer.getChannelData(Math.min(ch, c.buffer.numberOfChannels-1))
+          const g = (ch===0 ? lg : rg);
+          for (let i=0; i<src.length && start+i < dst.length; i++) dst[start+i] += src[i] * g
+        }
       }
     }
+    // inserts apply even if silent? keep existing behavior by only when not muted
+    if (!sourceMuted) {
+      for (const slot of ((t as any).inserts||[])) {
+        const ins = (slot||[]).filter((x:any)=>x?.active && x.effectId);
+        for (const fx of ins) applyEffectToBuffer(trackBuf, fx.effectId, undefined, `track-${ti}`);
+      }
+      ((t as any).sends||[]).forEach((s:any, idx:number) => {
+        if (!s || !s.active || s.level <= 0.0001) return;
+        const bus = sendBuses[idx] || sendBuses[0]; if(!bus) return;
+        for(let ch=0; ch<2; ch++){ const dst=bus.getChannelData(ch); const src=trackBuf.getChannelData(ch); for(let i=0;i<src.length;i++) dst[i] += src[i]*s.level; }
+      });
+    }
+  });
+
+  // 2) route tracks to outputs (supports group/parallel bus channels by busId)
+  const routed = new Set<number>();
+  const routeTrack = (ti:number, depth:number) => {
+    if (routed.has(ti) || depth > 8) return;
+    const t:any = tracks[ti];
+    const trackBuf = trackBufs[ti];
+    const outTo = String(t.outputTo || 'master');
+    if (outTo !== 'master' && busIdToIndex.has(outTo)) {
+      const bi = busIdToIndex.get(outTo)!;
+      // ensure bus processed after receiving? we just add now; bus inserts applied in its own route
+      routeTrackToBuffer(trackBuf, trackBufs[bi]);
+      return;
+    }
+    routeTrackToBuffer(trackBuf, out);
+  };
+  const routeTrackToBuffer = (srcBuf:AudioBuffer, dstBuf:AudioBuffer) => {
+    for(let ch=0; ch<2; ch++){ const dst=dstBuf.getChannelData(ch); const src=srcBuf.getChannelData(ch); for(let i=0;i<src.length;i++) dst[i]+=src[i]; }
+  };
+
+  // Route non-bus tracks first, then bus tracks to master/their outputs.
+  tracks.forEach((t:any, ti:number) => { if (!t.busId) routeTrack(ti, 0); });
+  // Apply bus gain/pan + inserts, then route buses.
+  tracks.forEach((t:any, ti:number) => {
+    if (!t.busId) return;
+    const tbuf = trackBufs[ti];
+    const pan = Math.max(-1, Math.min(1, t.pan||0));
+    const lg = (t.gain ?? 0.8) * (pan <= 0 ? 1 : 1 - pan);
+    const rg = (t.gain ?? 0.8) * (pan >= 0 ? 1 : 1 + pan);
+    for (let i=0;i<tbuf.length;i++){ tbuf.getChannelData(0)[i] *= lg; tbuf.getChannelData(1)[i] *= rg; }
     for (const slot of ((t as any).inserts||[])) {
       const ins = (slot||[]).filter((x:any)=>x?.active && x.effectId);
-      for (const fx of ins) applyEffectToBuffer(trackBuf, fx.effectId, undefined, `track-${ti}`);
+      for (const fx of ins) applyEffectToBuffer(trackBufs[ti], fx.effectId, undefined, `track-${ti}`);
     }
-    ((t as any).sends||[]).forEach((s:any, idx:number) => {
-      if (!s || !s.active || s.level <= 0.0001) return;
-      const bus = sendBuses[idx] || sendBuses[0]; if(!bus) return;
-      for(let ch=0; ch<2; ch++){ const dst=bus.getChannelData(ch); const src=trackBuf.getChannelData(ch); for(let i=0;i<src.length;i++) dst[i] += src[i]*s.level; }
-    });
-    for(let ch=0; ch<2; ch++){ const dst=out.getChannelData(ch); const src=trackBuf.getChannelData(ch); for(let i=0;i<src.length;i++) dst[i]+=src[i]; }
   });
+  tracks.forEach((t:any, ti:number) => { if (t.busId) routeTrack(ti, 0); });
 
   masterReturns.forEach((r, idx) => {
     const bus = sendBuses[idx]; if(!bus) return;
