@@ -87,6 +87,14 @@ app.innerHTML = `
       <div style="margin-top:6px;color:#aaa;font-size:11px">Drag points on the line to shape EQ (basic). Use Apply to render to selected clip.</div>
     </div>
   </div>
+  <div id="pluginMgrModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1002;align-items:center;justify-content:center">
+    <div style="width:min(760px,96vw);max-height:85vh;overflow:auto;background:#1f252d;color:#eee;border:1px solid #556;padding:12px;font:13px Tahoma,sans-serif">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Plugin Manager</b><button id="pluginMgrClose">X</button></div>
+      <div style="margin-bottom:8px;color:#bbb;font-size:12px">Bundled plugins load from the app. Imported .zip/.json/.wasm/.js packages are saved as browser slots (IndexedDB).</div>
+      <div id="pluginMgrList"></div>
+      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button id="pluginMgrImport">Import Package...</button><button id="pluginMgrRefresh">Refresh</button></div>
+    </div>
+  </div>
   <div id="assignFxModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1002;align-items:center;justify-content:center">
     <div style="width:min(720px,96vw);max-height:85vh;overflow:auto;background:#1f252d;color:#eee;border:1px solid #556;padding:12px;font:13px Tahoma,sans-serif">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b id="assignFxTitle">Assign Effect</b><button id="assignFxClose">X</button></div>
@@ -1062,7 +1070,7 @@ function effectCategories(){
   return cats
 }
 const menus: Record<string,string[]> = {
-  file: ['New Session','Open/Import','Save/Export WAV','Save Selection as WAV','Save Project (.json)','Load Project (.json)','Load Plugin Package (.json+.wasm+.png+.presets)'],
+  file: ['New Session','Open/Import','Save/Export WAV','Save Selection as WAV','Save Project (.json)','Load Project (.json)','Load Plugin Package (.json+.wasm+.js+.zip+.png+.presets)','Plugin Manager...'],
   edit: ['Undo','Redo','Cut','Copy','Paste','Paste Mix','Delete Selection','Trim to Selection','Insert Silence','Mixdown to New Track','Crossfade Overlap (last 2 clips)','Set Start','Set End','Set Loop End'],
   view: ['Edit View','Multitrack View','Mixer View','Zoom In','Zoom Out','Zoom to Fit','Go to Start','Go to End','Select All'],
   effects: ['__EFFECTS__'],
@@ -1127,6 +1135,38 @@ function openPluginDb(): Promise<IDBDatabase>{
 }
 async function savePluginSlot(slot: PluginSlot){ const db=await openPluginDb(); await new Promise<void>((res,rej)=>{ const tx=db.transaction(PLUGIN_STORE,'readwrite'); tx.objectStore(PLUGIN_STORE).put(slot); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); db.close(); }
 async function listPluginSlots(): Promise<PluginSlot[]>{ const db=await openPluginDb(); const out = await new Promise<PluginSlot[]>((res,rej)=>{ const tx=db.transaction(PLUGIN_STORE,'readonly'); const req=tx.objectStore(PLUGIN_STORE).getAll(); req.onsuccess=()=>res((req.result||[]) as PluginSlot[]); req.onerror=()=>rej(req.error); }); db.close(); return out; }
+
+async function deletePluginSlot(id:string){ const db=await openPluginDb(); await new Promise<void>((res,rej)=>{ const tx=db.transaction(PLUGIN_STORE,'readwrite'); tx.objectStore(PLUGIN_STORE).delete(id); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); db.close(); }
+
+async function openPluginManager(){
+  const modal=document.getElementById('pluginMgrModal') as HTMLDivElement;
+  const list=document.getElementById('pluginMgrList') as HTMLDivElement;
+  const close=()=>{ modal.style.display='none'; };
+  (document.getElementById('pluginMgrClose') as HTMLButtonElement).onclick=close;
+  (document.getElementById('pluginMgrImport') as HTMLButtonElement).onclick=()=> (document.getElementById('pluginInput') as HTMLInputElement).click();
+  const render=async()=>{
+    const slots = await listPluginSlots().catch(()=>[] as PluginSlot[]);
+    const slotIds = new Set(slots.map(s=>s.id));
+    const rows = loadedPlugins.map(p=>{
+      const src = slotIds.has(p.manifest.id) ? 'slot/indexeddb' : (p.manifest.id.startsWith('fun.') || p.manifest.id.startsWith('cep.') ? 'bundled/builtin' : 'loaded');
+      const kind = (p as any).instance ? 'wasm' : ((p.manifest as any).module || (p.manifest as any).abi==='fun-js-v1' ? 'js' : 'builtin/js');
+      return `<div style="display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #3a414a">
+        <div style="flex:1;min-width:0"><div style="font-weight:700">${p.manifest.name}</div><div style="font-size:11px;color:#aab">${p.manifest.id} • ${p.manifest.category||'Effect'} • ${kind} • ${src}</div></div>
+        ${slotIds.has(p.manifest.id)?`<button data-delplugin="${p.manifest.id}" style="padding:4px 8px">Remove slot</button>`:''}
+      </div>`;
+    }).join('');
+    list.innerHTML = rows || '<div style="color:#aaa">No plugins loaded.</div>';
+    list.querySelectorAll('[data-delplugin]').forEach(btn=>btn.addEventListener('click', async()=>{
+      const id=(btn as HTMLElement).dataset.delplugin!; await deletePluginSlot(id);
+      const i=loadedPlugins.findIndex(p=>p.manifest.id===id); if(i>=0) loadedPlugins.splice(i,1);
+      const j=loadedWasmPlugins.findIndex(p=>p.manifest.id===id); if(j>=0) loadedWasmPlugins.splice(j,1);
+      await render(); statusEl.textContent = `Removed plugin slot: ${id}`;
+    }));
+  };
+  (document.getElementById('pluginMgrRefresh') as HTMLButtonElement).onclick=()=>{ void render(); };
+  modal.style.display='flex';
+  await render();
+}
 
 async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], wasmBytes?:ArrayBuffer, iconBytes?:ArrayBuffer, iconName?:string, jsCode?:string){
   let iconUrl: string|undefined;
@@ -1250,6 +1290,7 @@ document.querySelectorAll('.menu-item').forEach(el=>{
         if(txt.includes('Save Project')) { void saveProject() }
         if(txt.includes('Load Project')) { (document.getElementById('projectInput') as HTMLInputElement).click() }
         if(txt.includes('Load Plugin Package')) { (document.getElementById('pluginInput') as HTMLInputElement).click() }
+  if(txt.includes('Plugin Manager')) { void openPluginManager(); }
         if(txt==='Cut') cutSelection()
         if(txt==='Undo') undo()
         if(txt==='Redo') redo()
