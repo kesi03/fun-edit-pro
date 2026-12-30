@@ -1,6 +1,7 @@
 import './style.css'
 import WaveSurfer from 'wavesurfer.js'
 import { builtInEffects, type BuiltInEffect, type PluginManifest, type Preset } from './effects'
+import { unzip } from './zip'
 import './components/audio-ui/knob/element'
 import './components/audio-ui/css/knob.css'
 
@@ -26,7 +27,7 @@ app.innerHTML = `
     <button id="importBtn">Open/Import</button>
     <input id="fileInput" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" style="display:none" />
     <input id="projectInput" type="file" accept=".json,application/json" style="display:none" />
-    <input id="pluginInput" type="file" accept=".json,.wasm,.png,.presets,.preset,.presets.json,application/json" multiple style="display:none" />
+    <input id="pluginInput" type="file" accept=".json,.wasm,.js,.png,.zip,.presets,.preset,.presets.json,application/json,application/zip" multiple style="display:none" />
     <button id="exportBtn">Save/Export WAV</button>
     <button id="addTrackBtn">Add Track</button>
     <span style="margin-left:8px"></span>
@@ -1119,23 +1120,19 @@ function showEffectDialog(effect: BuiltInEffect){
   (document.getElementById('fxPreview') as HTMLButtonElement).onclick = ()=>{ const vals=collect(); for(const [k,v] of Object.entries(vals)) fxParamState[fxKey(activeFxScope,effect.manifest.id,k)]=v as any; applyEffect(effect, vals); renderMixer(); };
 }
 
-async function loadPluginPackage(files: FileList){
-  const byName = new Map<string, File>();
-  for(const f of Array.from(files)) byName.set(f.name.toLowerCase(), f);
-  const jsonFile = Array.from(files).find(f=>f.name.toLowerCase().endsWith('.json') && !f.name.toLowerCase().includes('presets'));
-  if(!jsonFile){ statusEl.textContent='Plugin package needs a manifest .json file.'; return }
-  const manifest = JSON.parse(await jsonFile.text()) as PluginManifest;
-  let presets: Preset[] = [];
-  const presetsFile = Array.from(files).find(f=>f.name.toLowerCase().includes('presets') && f.name.toLowerCase().endsWith('.json')) || (manifest.presets ? byName.get(manifest.presets.toLowerCase()) : undefined);
-  if(presetsFile){ try { const pjson = JSON.parse(await presetsFile.text()); presets = pjson.presets || []; } catch {} }
+type PluginSlot = { id:string; manifest:PluginManifest; presets:Preset[]; wasm?:ArrayBuffer; icon?:ArrayBuffer; iconName?:string; presetsName?:string; wasmName?:string; source:'indexeddb'|'import' };
+const PLUGIN_DB='fun-edit-pro'; const PLUGIN_STORE='plugin-slots';
+function openPluginDb(): Promise<IDBDatabase>{
+  return new Promise((res,rej)=>{ const r=indexedDB.open(PLUGIN_DB,1); r.onupgradeneeded=()=>{ const db=r.result; if(!db.objectStoreNames.contains(PLUGIN_STORE)) db.createObjectStore(PLUGIN_STORE,{keyPath:'id'}); }; r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+}
+async function savePluginSlot(slot: PluginSlot){ const db=await openPluginDb(); await new Promise<void>((res,rej)=>{ const tx=db.transaction(PLUGIN_STORE,'readwrite'); tx.objectStore(PLUGIN_STORE).put(slot); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); db.close(); }
+async function listPluginSlots(): Promise<PluginSlot[]>{ const db=await openPluginDb(); const out = await new Promise<PluginSlot[]>((res,rej)=>{ const tx=db.transaction(PLUGIN_STORE,'readonly'); const req=tx.objectStore(PLUGIN_STORE).getAll(); req.onsuccess=()=>res((req.result||[]) as PluginSlot[]); req.onerror=()=>rej(req.error); }); db.close(); return out; }
+
+async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], wasmBytes?:ArrayBuffer, iconBytes?:ArrayBuffer, iconName?:string){
   let iconUrl: string|undefined;
-  const iconFile = Array.from(files).find(f=>f.name.toLowerCase().endsWith('.png')) || (manifest.icon ? byName.get(manifest.icon.toLowerCase()) : undefined);
-  if(iconFile) iconUrl = URL.createObjectURL(iconFile);
+  if(iconBytes) iconUrl = URL.createObjectURL(new Blob([iconBytes], {type:'image/png'}));
   let instance: WebAssembly.WebAssemblyInstantiatedSource | null = null;
-  const wasmFile = Array.from(files).find(f=>f.name.toLowerCase().endsWith('.wasm')) || (manifest.wasm ? byName.get(manifest.wasm.toLowerCase()) : undefined);
-  if(wasmFile){
-    try { const bytes = await wasmFile.arrayBuffer(); instance = await WebAssembly.instantiate(bytes, {} as any); } catch(e:any){ statusEl.textContent = `WASM plugin loaded manifest but failed to instantiate: ${e?.message||e}`; }
-  }
+  if(wasmBytes){ try { instance = await WebAssembly.instantiate(wasmBytes, {} as any); } catch(e:any){ statusEl.textContent = `WASM plugin loaded manifest but failed to instantiate: ${e?.message||e}`; } }
   const effect: BuiltInEffect = {
     manifest,
     presets: presets.length?presets:[{name:'Default',values:{}}],
@@ -1158,9 +1155,52 @@ async function loadPluginPackage(files: FileList){
       for(const d of channels) for(let i=0;i<d.length;i++) d[i]*=g;
     }
   };
-  loadedPlugins.push(effect);
-  loadedWasmPlugins.push({manifest,presets,instance,iconUrl});
+  if(!loadedPlugins.find(p=>p.manifest.id===manifest.id)) loadedPlugins.push(effect);
+  if(!loadedWasmPlugins.find(p=>p.manifest.id===manifest.id)) loadedWasmPlugins.push({manifest,presets,instance,iconUrl});
   statusEl.textContent = `Loaded plugin: ${manifest.name} (${manifest.id})`;
+}
+
+async function loadPluginPackageFiles(files: File[], persist=true){
+  const byName = new Map<string, File>();
+  for(const f of files) byName.set(f.name.toLowerCase(), f);
+  const jsonFile = files.find(f=>f.name.toLowerCase().endsWith('.json') && !f.name.toLowerCase().includes('presets'));
+  if(!jsonFile){ statusEl.textContent='Plugin package needs a manifest .json file.'; return }
+  const manifest = JSON.parse(await jsonFile.text()) as PluginManifest;
+  let presets: Preset[] = [];
+  const presetsFile = files.find(f=>f.name.toLowerCase().includes('presets') && f.name.toLowerCase().endsWith('.json')) || (manifest.presets ? byName.get(manifest.presets.toLowerCase()) : undefined);
+  if(presetsFile){ try { const pjson = JSON.parse(await presetsFile.text()); presets = pjson.presets || []; } catch {} }
+  const iconFile = files.find(f=>f.name.toLowerCase().endsWith('.png')) || (manifest.icon ? byName.get(manifest.icon.toLowerCase()) : undefined);
+  const wasmFile = files.find(f=>f.name.toLowerCase().endsWith('.wasm')) || (manifest.wasm ? byName.get(manifest.wasm.toLowerCase()) : undefined);
+  const wasmBytes = wasmFile ? await wasmFile.arrayBuffer() : undefined;
+  const iconBytes = iconFile ? await iconFile.arrayBuffer() : undefined;
+  await registerPluginPackage(manifest, presets, wasmBytes, iconBytes, iconFile?.name);
+  if(persist){
+    try { await savePluginSlot({ id: manifest.id, manifest, presets, wasm: wasmBytes, icon: iconBytes, iconName: iconFile?.name, presetsName: presetsFile?.name, wasmName: wasmFile?.name, source:'indexeddb' }); } catch(e){ console.warn('savePluginSlot failed', e); }
+  }
+}
+
+async function loadPluginSlotsFromDb(){
+  try {
+    const slots = await listPluginSlots();
+    for(const s of slots){ await registerPluginPackage(s.manifest, s.presets||[], s.wasm, s.icon, s.iconName); }
+    if(slots.length) statusEl.textContent = `Loaded ${slots.length} plugin slot(s)`;
+  } catch(e){ console.warn('loadPluginSlotsFromDb failed', e); }
+}
+
+async function loadPluginPackage(files: FileList){
+  const all = Array.from(files);
+  const zips = all.filter(f=>f.name.toLowerCase().endsWith('.zip'));
+  if(zips.length){
+    for(const z of zips){
+      try {
+        const entries = await unzip(await z.arrayBuffer());
+        const filesFromZip: File[] = entries.map(e=> new File([e.data as any], e.name.split('/').pop() || e.name));
+        await loadPluginPackageFiles(filesFromZip, true);
+      } catch(e:any){ statusEl.textContent = `Zip plugin load failed: ${e?.message||e}`; }
+    }
+  }
+  const nonZip = all.filter(f=>!f.name.toLowerCase().endsWith('.zip'));
+  if(nonZip.length) await loadPluginPackageFiles(nonZip, true);
 }
 
 function renderEffectsMenu(){
@@ -1318,4 +1358,6 @@ async function loadBuiltinPluginManifests(){
 }
 const masterKnob=document.getElementById('masterKnob') as any
 if(masterKnob){ const onMaster=(e:any)=>{ masterGain = Math.max(0,Math.min(1.5,(Number(e?.detail?.value ?? masterKnob.value ?? 100))/100)); statusEl.textContent = `Master ${Math.round(masterGain*100)}%`; if(viewMode==='mixer') renderMixer(); }; masterKnob.addEventListener('input', onMaster); masterKnob.addEventListener('change', onMaster); }
-draw(); refreshList(); tick(); loadWasm(); void loadBuiltinPluginManifests(); renderBookmarks()
+draw(); refreshList(); tick(); loadWasm(); void loadBuiltinPluginManifests(); void loadPluginSlotsFromDb(); renderBookmarks()
+
+
