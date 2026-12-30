@@ -1145,21 +1145,27 @@ async function openPluginManager(){
   (document.getElementById('pluginMgrClose') as HTMLButtonElement).onclick=close;
   (document.getElementById('pluginMgrImport') as HTMLButtonElement).onclick=()=> (document.getElementById('pluginInput') as HTMLInputElement).click();
   let activeCat = 'All';
+  let activeSource = 'All';
   const render=async()=>{
     const slots = await listPluginSlots().catch(()=>[] as PluginSlot[]);
     const slotIds = new Set(slots.map(s=>s.id));
+    const sourceOf = (p:BuiltInEffect) => slotIds.has(p.manifest.id) ? 'Imported' : ((p.manifest.id.startsWith('fun.') || p.manifest.id.startsWith('cep.') || p.manifest.id.startsWith('example.')) ? 'Bundled' : 'Imported');
     const cats = ['All', ...Array.from(new Set(loadedPlugins.map(p=>p.manifest.category||'Other')))];
     if(!cats.includes(activeCat)) activeCat='All';
-    const tabs = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${cats.map(c=>`<button data-plugcat="${c}" style="padding:4px 8px;border:1px solid #667;background:${activeCat===c?'#4f83cc':'#2a313a'};color:#fff;cursor:pointer">${c}</button>`).join('')}</div>`;
-    const rows = loadedPlugins.filter(p=>activeCat==='All' || (p.manifest.category||'Other')===activeCat).map(p=>{
-      const src = slotIds.has(p.manifest.id) ? 'slot/indexeddb' : ((p.manifest.id.startsWith('fun.') || p.manifest.id.startsWith('cep.') || p.manifest.id.startsWith('example.')) ? 'bundled/builtin' : 'loaded');
+    const sourceTabs = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span style="color:#9ab;font-size:11px;align-self:center;margin-right:4px">Source:</span>${['All','Imported','Bundled'].map(c=>`<button data-plugsrc="${c}" style="padding:4px 8px;border:1px solid #667;background:${activeSource===c?'#6a8f4f':'#2a313a'};color:#fff;cursor:pointer">${c}${c==='Imported'?` (${loadedPlugins.filter(p=>sourceOf(p)==='Imported').length})`:''}</button>`).join('')}</div>`;
+    const tabs = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><span style="color:#9ab;font-size:11px;align-self:center;margin-right:4px">Category:</span>${cats.map(c=>`<button data-plugcat="${c}" style="padding:4px 8px;border:1px solid #667;background:${activeCat===c?'#4f83cc':'#2a313a'};color:#fff;cursor:pointer">${c}</button>`).join('')}</div>`;
+    const filtered = loadedPlugins.filter(p=>(activeCat==='All' || (p.manifest.category||'Other')===activeCat) && (activeSource==='All' || sourceOf(p)===activeSource));
+    const rows = filtered.map(p=>{
+      const isSlot = slotIds.has(p.manifest.id);
+      const src = isSlot ? 'imported/slot' : (sourceOf(p)==='Bundled' ? 'bundled/builtin' : 'loaded');
       const kind = (p as any).instance ? 'wasm' : ((p.manifest as any).module || (p.manifest as any).abi==='fun-js-v1' ? 'js' : 'builtin/js');
       return `<div style="display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #3a414a">
         <div style="flex:1;min-width:0"><div style="font-weight:700">${p.manifest.name}</div><div style="font-size:11px;color:#aab">${p.manifest.id} • ${p.manifest.category||'Effect'} • ${kind} • ${src}</div></div>
-        ${slotIds.has(p.manifest.id)?`<button data-delplugin="${p.manifest.id}" style="padding:4px 8px">Remove slot</button>`:''}
+        ${isSlot?`<button data-delplugin="${p.manifest.id}" style="padding:4px 8px">Remove slot</button>`:''}
       </div>`;
     }).join('');
-    list.innerHTML = tabs + (rows || '<div style="color:#aaa">No plugins loaded.</div>');
+    list.innerHTML = sourceTabs + tabs + (rows || '<div style="color:#aaa">No plugins in this view.</div>');
+    list.querySelectorAll('[data-plugsrc]').forEach(btn=>btn.addEventListener('click', ()=>{ activeSource=(btn as HTMLElement).dataset.plugsrc||'All'; void render(); }));
     list.querySelectorAll('[data-plugcat]').forEach(btn=>btn.addEventListener('click', ()=>{ activeCat=(btn as HTMLElement).dataset.plugcat||'All'; void render(); }));
     list.querySelectorAll('[data-delplugin]').forEach(btn=>btn.addEventListener('click', async()=>{
       const id=(btn as HTMLElement).dataset.delplugin!; await deletePluginSlot(id);
@@ -1258,6 +1264,7 @@ async function loadPluginPackageFiles(files: File[], persist=true){
   for(const f of files) byName.set(f.name.toLowerCase(), f);
   const jsonFile = files.find(f=>f.name.toLowerCase().endsWith('.json') && !f.name.toLowerCase().includes('presets'));
   if(!jsonFile){ statusEl.textContent='Plugin package needs a manifest .json file.'; return }
+  statusEl.textContent = `Reading plugin manifest: ${jsonFile.name}...`;
   const manifest = JSON.parse(await jsonFile.text()) as PluginManifest;
   let presets: Preset[] = [];
   const presetsFile = files.find(f=>f.name.toLowerCase().includes('presets') && f.name.toLowerCase().endsWith('.json')) || (manifest.presets ? byName.get(manifest.presets.toLowerCase()) : undefined);
@@ -1302,18 +1309,27 @@ async function loadElectronPluginHome(){
 
 async function loadPluginPackage(files: FileList){
   const all = Array.from(files);
+  const mgr = document.getElementById('pluginMgrList') as HTMLDivElement | null;
+  const setProg = (msg:string)=>{ statusEl.textContent = msg; if(mgr && document.getElementById('pluginMgrModal')?.style.display==='flex') { mgr.innerHTML = `<div style="padding:12px;color:#bfe2ff">${msg}</div>`; } };
   const zips = all.filter(f=>f.name.toLowerCase().endsWith('.zip'));
   if(zips.length){
-    for(const z of zips){
+    for(let i=0;i<zips.length;i++){
+      const z = zips[i];
       try {
-        const entries = await unzip(await z.arrayBuffer());
+        setProg(`Importing plugin zip ${i+1}/${zips.length}: ${z.name} (reading ${Math.max(1,Math.round(z.size/1024))} KB)...`);
+        const buf = await z.arrayBuffer();
+        setProg(`Unpacking ${z.name}...`);
+        const entries = await unzip(buf);
         const filesFromZip: File[] = entries.map(e=> new File([e.data as any], e.name.split('/').pop() || e.name));
+        setProg(`Loading plugin from ${z.name} (${filesFromZip.length} file(s))...`);
         await loadPluginPackageFiles(filesFromZip, true);
-      } catch(e:any){ statusEl.textContent = `Zip plugin load failed: ${e?.message||e}`; }
+        setProg(`Imported ${z.name}.`);
+      } catch(e:any){ statusEl.textContent = `Zip plugin load failed: ${e?.message||e}`; console.error('zip plugin import failed', e); }
     }
   }
   const nonZip = all.filter(f=>!f.name.toLowerCase().endsWith('.zip'));
-  if(nonZip.length) await loadPluginPackageFiles(nonZip, true);
+  if(nonZip.length){ setProg(`Importing ${nonZip.length} plugin file(s)...`); await loadPluginPackageFiles(nonZip, true); }
+  if(document.getElementById('pluginMgrModal')?.style.display==='flex'){ try { await openPluginManager(); } catch {} }
 }
 
 function renderEffectsMenu(){
