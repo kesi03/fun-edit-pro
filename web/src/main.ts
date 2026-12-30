@@ -1178,8 +1178,38 @@ function showEffectDialog(effect: BuiltInEffect){
     })
   }
   render();
-  presetSel.onchange = ()=>{ const i=presetSel.value; if(i!=='') render(effect.presets[Number(i)].values) };
-  (document.getElementById('fxApplyPreset') as HTMLButtonElement).onclick = ()=>{ const i=presetSel.value; if(i!==''){ const vals=effect.presets[Number(i)].values; for(const [k,v] of Object.entries(vals)) fxParamState[fxKey(activeFxScope,effect.manifest.id,k)]=v as any; render(vals); } };
+  const uiHtml = (effect as any).uiHtml as string | undefined;
+  let pluginFrame: HTMLIFrameElement | null = null;
+  const postToPlugin = (msg:any)=>{ try { pluginFrame?.contentWindow?.postMessage(msg,'*'); } catch {} };
+  const postValues = ()=> postToPlugin({ type:'fun:values', values: collect(), params: effect.manifest.params });
+  if(uiHtml){
+    const wrap = document.createElement('div');
+    wrap.style.margin = '10px 0';
+    wrap.innerHTML = `<div style="margin:6px 0;color:#9fd6ff;font-size:12px">Custom Plugin UI (sandboxed)</div><iframe id="fxPluginFrame" sandbox="allow-scripts" style="width:100%;height:280px;border:1px solid #556;background:#111"></iframe>`;
+    paramsDiv.insertAdjacentElement('beforebegin', wrap);
+    pluginFrame = wrap.querySelector('#fxPluginFrame') as HTMLIFrameElement;
+    pluginFrame.srcdoc = uiHtml;
+    pluginFrame.addEventListener('load', ()=>{
+      postToPlugin({ type:'fun:ready', manifest: effect.manifest, params: effect.manifest.params, values: collect(), theme:{ bg:'#1f252d', fg:'#eee', accent:'#4f83cc' } });
+      postValues();
+    });
+    window.addEventListener('message', (ev)=>{
+      if(ev.source !== pluginFrame?.contentWindow) return;
+      const d:any = ev.data;
+      if(d?.type === 'fun:setParam' || d?.type === 'fun:set'){
+        const id = d.id ?? d.i ?? d.param;
+        const inp = paramsDiv.querySelector(`[data-param="${id}"]`) as HTMLInputElement | HTMLSelectElement | null;
+        if(inp){ inp.value = String(d.value); inp.dispatchEvent(new Event('input')); inp.dispatchEvent(new Event('change')); postValues(); }
+      }
+      if(d?.type === 'fun:getParams' || d?.type === 'fun:getValues'){
+        postValues();
+      }
+    });
+  }
+  paramsDiv.addEventListener('input', ()=>{ if(pluginFrame) postValues(); });
+  paramsDiv.addEventListener('change', ()=>{ if(pluginFrame) postValues(); });
+  presetSel.onchange = ()=>{ const i=presetSel.value; if(i!=='') { render(effect.presets[Number(i)].values); postValues(); } };
+  (document.getElementById('fxApplyPreset') as HTMLButtonElement).onclick = ()=>{ const i=presetSel.value; if(i!==''){ const vals=effect.presets[Number(i)].values; for(const [k,v] of Object.entries(vals)) fxParamState[fxKey(activeFxScope,effect.manifest.id,k)]=v as any; render(vals); postValues(); } };
   function collect(){ const out:Record<string,any>={}; for(const p of effect.manifest.params){ const el=paramsDiv.querySelector(`[data-param="${p.id}"]`) as HTMLInputElement|null; if(!el) continue; if(p.type==='bool') out[p.id]=el.checked; else if(p.type==='int') out[p.id]=parseInt(el.value,10); else out[p.id]=parseFloat(el.value); } return out }
   modal.style.display='flex';
   const close=()=>{ modal.style.display='none'; };
@@ -1271,7 +1301,7 @@ async function getPyodide() {
   return _pyodidePromise;
 }
 
-async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], wasmBytes?:ArrayBuffer, iconBytes?:ArrayBuffer, iconName?:string, jsCode?:string, pyCode?:string){
+async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], wasmBytes?:ArrayBuffer, iconBytes?:ArrayBuffer, iconName?:string, jsCode?:string, pyCode?:string, uiHtml?:string){
   let iconUrl: string|undefined;
   if(iconBytes) iconUrl = URL.createObjectURL(new Blob([iconBytes], {type:'image/png'}));
   let instance: WebAssembly.WebAssemblyInstantiatedSource | null = null;
@@ -1441,6 +1471,7 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
       for(const d of channels) for(let i=0;i<d.length;i++) d[i]*=g;
     }
   };
+  (effect as any).uiHtml = uiHtml || (effect as any).uiHtml;
   if(!loadedPlugins.find(p=>p.manifest.id===manifest.id)) loadedPlugins.push(effect);
   if(!loadedWasmPlugins.find(p=>p.manifest.id===manifest.id)) loadedWasmPlugins.push({manifest,presets,instance,iconUrl});
   statusEl.textContent = `Loaded plugin: ${manifest.name} (${manifest.id})`;
@@ -1530,16 +1561,19 @@ async function loadPluginPackageFiles(files: File[], persist=true){
   const iconBytes = iconFile ? await iconFile.arrayBuffer() : undefined;
   const jsCode = jsFile ? await jsFile.text() : undefined;
   const pyCode = pyFile ? await pyFile.text() : undefined;
-  await registerPluginPackage(manifest, presets, wasmBytes, iconBytes, iconFile?.name, jsCode, pyCode);
+  const uiEntry = (manifest as any)?.ui?.entry || ((manifest as any)?.ui?.type === 'custom' ? 'ui/index.html' : undefined);
+  const uiFile = uiEntry ? byName.get(String(uiEntry).toLowerCase().split('/').pop() || '') : (files.find(f=>f.name.toLowerCase().endsWith('.html')) || undefined);
+  const uiHtml = uiFile ? await uiFile.text() : undefined;
+  await registerPluginPackage(manifest, presets, wasmBytes, iconBytes, iconFile?.name, jsCode, pyCode, uiHtml);
   if(persist){
-    try { await savePluginSlot({ id: manifest.id, manifest, presets, wasm: wasmBytes, icon: iconBytes, iconName: iconFile?.name, presetsName: presetsFile?.name, wasmName: wasmFile?.name, jsCode, jsName: jsFile?.name, pyCode, pyName: pyFile?.name, source:'indexeddb' } as any); } catch(e){ console.warn('savePluginSlot failed', e); }
+    try { await savePluginSlot({ id: manifest.id, manifest, presets, wasm: wasmBytes, icon: iconBytes, iconName: iconFile?.name, presetsName: presetsFile?.name, wasmName: wasmFile?.name, jsCode, jsName: jsFile?.name, pyCode, pyName: pyFile?.name, uiHtml, uiName: uiFile?.name, source:'indexeddb' } as any); } catch(e){ console.warn('savePluginSlot failed', e); }
   }
 }
 
 async function loadPluginSlotsFromDb(){
   try {
     const slots = await listPluginSlots();
-    for(const s of slots){ await registerPluginPackage(s.manifest, s.presets||[], s.wasm, s.icon, s.iconName, (s as any).jsCode, (s as any).pyCode); }
+    for(const s of slots){ await registerPluginPackage(s.manifest, s.presets||[], s.wasm, s.icon, s.iconName, (s as any).jsCode, (s as any).pyCode, (s as any).uiHtml); }
     if(slots.length) statusEl.textContent = `Loaded ${slots.length} plugin slot(s)`;
   } catch(e){ console.warn('loadPluginSlotsFromDb failed', e); }
 }
