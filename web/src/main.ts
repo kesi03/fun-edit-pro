@@ -597,10 +597,9 @@ function renderMixer(){
           <button data-openfx="cep.bassboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LOW</button>
           <button data-openfx="cep.trebleboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">HIGH</button>
         </div>`, '#cfd2d3')}
-      ${sec('m-sends','FX SENDS',`<div style="font-size:10px;color:#555;font-style:italic">No sends on master</div>`,'#c5c8c9')}
+      ${sec('m-ret','FX RETURNS',[1,2,3,4,5,6,7,8].map(n=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px"><span style="width:10px">${n}</span><div style="flex:1;background:#e7e7e7;border:1px solid #888;padding:3px">Return ${n}</div><div style="width:18px;height:18px;border-radius:50%;background:#555;border:2px solid #333"></div></div>`).join(''),'#c5c8c9')}
       ${sec('m-ins','INSERTS',`<div data-insert="master" data-slot="0" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px;cursor:pointer">+ Add effect</div>
         <div data-insert="master" data-slot="1" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;cursor:pointer">+ Add effect</div>`,'#bfc2c3')}
-      ${sec('m-ret','FX RETURNS',[1,2,3,4,5,6,7,8].map(n=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px"><span style="width:10px">${n}</span><div style="flex:1;background:#e7e7e7;border:1px solid #888;padding:3px">Return ${n}</div><div style="width:18px;height:18px;border-radius:50%;background:#555;border:2px solid #333"></div></div>`).join(''),'#bfc2c3')}
       <div style="margin-top:auto;padding:10px 8px;background:#9ea2a5;display:flex;flex-direction:column;align-items:center;gap:8px">
         <div style="font-size:10px;font-weight:700">${masterPanText}</div>
         <div style="position:relative;width:72px;height:60px">
