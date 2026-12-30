@@ -553,7 +553,7 @@ function renderMixer(){
   const master = `
     <div style="width:180px;min-width:180px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:#d65f5f;padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">MASTER</div>
-      ${sec('m-comp','COMPRESSOR',`<svg viewBox="0 0 180 82" style="display:block;width:100%;max-width:180px;height:82px;margin:0 auto 8px;background:#f3ead0;border:2px solid #555;border-radius:4px;box-sizing:border-box">
+      ${sec('m-comp','COMPRESSOR',`<svg viewBox="0 0 180 82" style="display:block;width:100%;max-width:180px;height:82px;margin:0 auto 16px;background:#f3ead0;border:2px solid #555;border-radius:4px;box-sizing:border-box">
           <path d="M25 56 Q90 8 155 56" fill="none" stroke="#333" stroke-width="2"></path>
           <g font-size="9" font-weight="700" text-anchor="middle" fill="#111"><text x="22" y="47">0</text><text x="47" y="32">4</text><text x="72" y="25">8</text><text x="108" y="25">12</text><text x="133" y="32">16</text><text x="158" y="47">20</text><text x="90" y="68">dB GR</text></g>
           <line x1="90" y1="76" x2="58" y2="40" stroke="#c22" stroke-width="2"></line>
