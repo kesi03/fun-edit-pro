@@ -595,7 +595,7 @@ function renderMixer(){
     </div>`;
     const sends = `<div style="display:flex;flex-direction:column;gap:2px">${sendsState.map((s,n)=>sendCell(s,n)).join('')}</div>`;
     const insState = ensureTrackInserts(i);
-    const inserts = insState.map((s,si)=>{ const fx=s.effectId?getEffectById(s.effectId):null; return `<div style="display:flex;gap:4px;${si===0?'margin-bottom:4px;':''}"><button data-insert="${i}" data-slot="${si}" style="flex:1;font-size:10px;background:${fx?'#dbe7f3':'#e7e7e7'};color:#111;border:1px solid #888;padding:4px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left">${fx?(fx.manifest?.name||fx.name||'Effect'):'+ Add effect'}</button><button data-insertassign="${i}" data-slot="${si}" title="Assign effect" style="padding:4px 6px;font-size:9px;background:#d0d0d0;color:#222;font-weight:700;border:1px solid #888;cursor:pointer">SET</button></div>`; }).join('');
+    const inserts = insState.map((s,si)=>{ const fx=s.effectId?getEffectById(s.effectId):null; return `<div style="display:flex;gap:4px;${si===0?'margin-bottom:4px;':''}"><button data-insert="${i}" data-slot="${si}" style="flex:1;font-size:10px;background:${fx?'#dbe7f3':'#e7e7e7'};color:#111;border:1px solid #888;padding:4px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left">${fx?(fx.manifest?.name||fx.name||'Effect'):'+ Add effect'}</button><button data-insertassign="${i}" data-slot="${si}" title="Assign effect" style="padding:4px 6px;font-size:9px;background:#d0d0d0;color:#222;font-weight:700;border:1px solid #888;cursor:pointer">SET</button><button data-insertclear="${i}" data-slot="${si}" title="Remove effect" style="padding:4px 6px;font-size:9px;background:#e8caca;color:#611;border:1px solid #a88;cursor:pointer">X</button></div>`; }).join('');
     const inputSec = `<div style="font-size:10px;font-weight:700;margin-bottom:4px">${i+1}. ${t.name}</div>
       <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${Math.round(t.gain*100)}%</span></div>
       <div style="display:flex;justify-content:center;padding:4px 0"><audio-ui-knob data-mix="gainknob" data-i="${i}" value="${Math.round(t.gain*100)}" min="0" max="150" step="1" size="sm"></audio-ui-knob></div>`;
@@ -730,10 +730,11 @@ function renderMixer(){
             <div style="display:flex;gap:4px">
               <button data-returnassign="${n}" title="Assign effect" style="padding:4px 8px;font-size:9px;line-height:1.1;background:#d0d0d0;color:#222;font-weight:700;min-width:40px;border:1px solid #777">SET</button>
               <button data-returnact="${n}" style="padding:4px 8px;font-size:9px;line-height:1.1;background:${r.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:40px;border:1px solid #777">ACT</button>
+              <button data-returnclear="${n}" title="Remove effect" style="padding:4px 8px;font-size:9px;line-height:1.1;background:#e8caca;color:#611;font-weight:700;min-width:28px;border:1px solid #a88">X</button>
             </div>
           </div>
         </div>`; }).join('')}</div>`,'#c5c8c9')}
-      ${sec('m-ins','INSERTS', masterInserts.map((s,si)=>{ const fx=s.effectId?getEffectById(s.effectId):null; return `<div style="display:flex;gap:4px;${si===0?'margin-bottom:4px;':''}"><button data-insert="master" data-slot="${si}" style="flex:1;font-size:10px;background:${fx?'#dbe7f3':'#e7e7e7'};color:#111;border:1px solid #888;padding:4px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left">${fx?(fx.manifest?.name||fx.name||'Effect'):'+ Add effect'}</button><button data-insertassign="master" data-slot="${si}" title="Assign effect" style="padding:4px 6px;font-size:9px;background:#d0d0d0;color:#222;font-weight:700;border:1px solid #888;cursor:pointer">SET</button></div>`; }).join('') ,'#bfc2c3')}
+      ${sec('m-ins','INSERTS', masterInserts.map((s,si)=>{ const fx=s.effectId?getEffectById(s.effectId):null; return `<div style="display:flex;gap:4px;${si===0?'margin-bottom:4px;':''}"><button data-insert="master" data-slot="${si}" style="flex:1;font-size:10px;background:${fx?'#dbe7f3':'#e7e7e7'};color:#111;border:1px solid #888;padding:4px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left">${fx?(fx.manifest?.name||fx.name||'Effect'):'+ Add effect'}</button><button data-insertassign="master" data-slot="${si}" title="Assign effect" style="padding:4px 6px;font-size:9px;background:#d0d0d0;color:#222;font-weight:700;border:1px solid #888;cursor:pointer">SET</button><button data-insertclear="master" data-slot="${si}" title="Remove effect" style="padding:4px 6px;font-size:9px;background:#e8caca;color:#611;border:1px solid #a88;cursor:pointer">X</button></div>`; }).join('') ,'#bfc2c3')}
       <div style="margin-top:auto;padding:10px 8px;background:#9ea2a5;display:flex;flex-direction:column;align-items:center;gap:8px">
         <div style="font-size:10px;font-weight:700">${masterPanText}</div>
         <div style="position:relative;width:72px;height:54px">
@@ -792,7 +793,25 @@ function renderMixer(){
   el.querySelectorAll('[data-eqgraph]').forEach(btn=>btn.addEventListener('click', ()=>{ openEqGraph(); }));
   el.querySelectorAll('[data-returnact]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnact); if(masterReturns[n]){ masterReturns[n].active=!masterReturns[n].active; renderMixer(); statusEl.textContent = `Return ${n+1} ${masterReturns[n].active?'active':'inactive'}`; } }));
   el.querySelectorAll('[data-returnfx]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnfx); const fxId = masterReturns[n]?.effectId; const fx = fxId ? getEffectById(fxId) : null; if(fx) showEffectDialog(fx); else openAssignEffectDialog({kind:'return', index:n}); }));
+  el.querySelectorAll('[data-insert]').forEach(slot=>slot.addEventListener('click', ()=>{
+    const raw=(slot as HTMLElement).dataset.insert; const slotIndex=Number((slot as HTMLElement).dataset.slot||'0');
+    if(raw==='master') { openAssignEffectDialog({kind:'insert', index:-1, slot:slotIndex}); return; }
+    const i=Number(raw); if(!Number.isNaN(i)) openAssignEffectDialog({kind:'insert', index:i, slot:slotIndex});
+  }));
+  el.querySelectorAll('[data-insertassign]').forEach(btn=>btn.addEventListener('click', ()=>{
+    const raw=(btn as HTMLElement).dataset.insertassign; const slotIndex=Number((btn as HTMLElement).dataset.slot||'0');
+    if(raw==='master') { openAssignEffectDialog({kind:'insert', index:-1, slot:slotIndex}); return; }
+    const i=Number(raw); if(!Number.isNaN(i)) openAssignEffectDialog({kind:'insert', index:i, slot:slotIndex});
+  }));
+  el.querySelectorAll('[data-insertclear]').forEach(btn=>btn.addEventListener('click', ()=>{
+    const raw=(btn as HTMLElement).dataset.insertclear; const slotIndex=Number((btn as HTMLElement).dataset.slot||'0');
+    if(raw==='master'){ const fx=masterInserts[slotIndex]; if(fx) masterInserts[slotIndex] = {effectId:undefined,active:false}; renderMixer(); return; }
+    const i=Number(raw); const t = tracks[i] as any;
+    if(t){ t.inserts = t.inserts || []; if(t.inserts[slotIndex]) t.inserts[slotIndex] = {effectId:undefined,active:false}; renderMixer(); }
+  }));
   el.querySelectorAll('[data-returnassign]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnassign); openAssignEffectDialog({kind:'return', index:n}); }));
+  el.querySelectorAll('[data-returnact]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnact); if(masterReturns[n]){ masterReturns[n].active=!masterReturns[n].active; renderMixer(); } }));
+  el.querySelectorAll('[data-returnclear]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnclear); if(masterReturns[n]){ masterReturns[n].effectId=undefined; masterReturns[n].active=false; renderMixer(); } }));
   el.querySelectorAll('[data-returnlevel]').forEach(inp=>{ const h=(e:any)=>{ const n=Number((inp as HTMLElement).dataset.returnlevel); if(masterReturns[n]) masterReturns[n].level=Math.max(0,Math.min(1,Number(e?.detail?.value ?? (inp as any).value ?? 0)/100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
 }
 
