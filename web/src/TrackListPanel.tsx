@@ -23,13 +23,15 @@ function LedRing({ value, min=0, max=100, color='#7CFF6B', bipolar=false }: { va
         const y = cy + Math.sin(a) * r
         let on = false
         if (bipolar) {
-          on = (active === center && i === center) || (active < center && i >= active && i <= center) || (active > center && i <= active && i >= center)
+          if (i === center) on = false // center marker stays dim; direction LEDs show movement
+          else if (active < center) on = i >= active && i < center
+          else if (active > center) on = i <= active && i > center
         } else {
           on = i <= active
         }
         const isCenter = bipolar && i === center
         const ledColor = isCenter ? '#ffe066' : color
-        return <Box key={i} sx={{ position:'absolute', left:x-2.5, top:y-2.5, width:5, height:5, borderRadius:'50%', bgcolor: on ? ledColor : (isCenter ? '#6a5a1a' : '#3a3a3a'), boxShadow: on ? `0 0 6px ${ledColor}` : 'inset 0 0 2px #000', border:'1px solid #222' }} />
+        return <Box key={i} sx={{ position:'absolute', left:x-2.5, top:y-2.5, width:5, height:5, borderRadius:'50%', bgcolor: on ? ledColor : (isCenter ? '#665812' : '#3a3a3a'), boxShadow: on ? `0 0 6px ${ledColor}` : 'inset 0 0 2px #000', border:'1px solid #222' }} />
       })}
     </Box>
   )
