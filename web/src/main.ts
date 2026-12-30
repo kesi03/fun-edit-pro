@@ -1145,7 +1145,15 @@ function showEffectDialog(effect: BuiltInEffect){
     const renderParam = (p:any) => {
       const stateKey = fxKey(activeFxScope, effect.manifest.id, p.id);
       const v = values?.[p.id] ?? (fxParamState[stateKey] as any) ?? p.default;
-      if(p.type==='bool') return `<label style="display:block;margin:6px 0"><input type="checkbox" data-param="${p.id}" ${v?'checked':''}/> ${p.name}</label>`;
+      const control = p.control || (p.type==='bool' ? 'toggle' : (p.options ? 'select' : 'slider'));
+      if(control==='toggle' || p.type==='bool') return `<label style="display:block;margin:6px 0"><input type="checkbox" data-param="${p.id}" ${v?'checked':''}/> ${p.name}</label>`;
+      if(control==='select' && Array.isArray(p.options)) {
+        const opts = p.options.map((o:any)=>`<option value="${String(o.value)}" ${String(o.value)===String(v)?'selected':''}>${o.label ?? o.value}</option>`).join('');
+        return `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="min-width:150px">${p.name}</span><select data-param="${p.id}" style="flex:1">${opts}</select><span data-val="${p.id}" style="min-width:80px">${v}${p.unit? ' '+p.unit:''}</span></label>`;
+      }
+      if(control==='knob') {
+        return `<label style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;margin:6px 10px 6px 0;min-width:90px"><span style="font-size:12px">${p.name}</span><input data-param="${p.id}" type="range" min="${p.min??0}" max="${p.max??1}" step="${p.type==='int'?1:((Number(p.max??1)-Number(p.min??0))/200).toFixed(4)}" value="${v}" style="width:90px"/><span data-val="${p.id}" style="font-size:11px;color:#bcd">${v}${p.unit? ' '+p.unit:''}</span></label>`;
+      }
       return `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="min-width:150px">${p.name}</span><input data-param="${p.id}" type="range" min="${p.min??0}" max="${p.max??1}" step="${p.type==='int'?1:((Number(p.max??1)-Number(p.min??0))/200).toFixed(4)}" value="${v}" style="flex:1"/><span data-val="${p.id}" style="min-width:80px">${v}${p.unit? ' '+p.unit:''}</span></label>`;
     };
     const ui:any = (effect.manifest as any).ui;
@@ -1164,8 +1172,9 @@ function showEffectDialog(effect: BuiltInEffect){
     } else {
       paramsDiv.innerHTML = effect.manifest.params.map(renderParam).join('') || '<div style="color:#aaa">No parameters.</div>';
     }
-    paramsDiv.querySelectorAll('input[data-param]').forEach(inp=>{
-      inp.addEventListener('input', ()=>{ const id=(inp as HTMLInputElement).dataset.param!; const valEl=paramsDiv.querySelector(`[data-val="${id}"]`) as HTMLElement|null; if(valEl){ const pdef=effect.manifest.params.find(x=>x.id===id); valEl.textContent=(inp as HTMLInputElement).value + (pdef?.unit? ' '+pdef.unit:'') } })
+    paramsDiv.querySelectorAll('input[data-param], select[data-param]').forEach(inp=>{
+      const handler = ()=>{ const id=(inp as HTMLInputElement).dataset.param!; const valEl=paramsDiv.querySelector(`[data-val="${id}"]`) as HTMLElement|null; if(valEl){ const pdef=effect.manifest.params.find(x=>x.id===id); valEl.textContent=(inp as HTMLInputElement).value + (pdef?.unit? ' '+pdef.unit:'') } };
+      inp.addEventListener('input', handler); inp.addEventListener('change', handler);
     })
   }
   render();
