@@ -25,5 +25,5 @@ Practical build (used here): compile class with `javac`, then call `JWebAssembly
 ## Notes / caveats
 - This is a **prototype scalar ABI** (simple, but not efficient for big buffers).
 - JWebAssembly 0.4 (latest on Maven Central) is old; avoid unsupported Java stdlib calls (e.g. `Math.pow` may fail). Use simple float ops.
-- The old Gradle plugin is not compatible with modern Gradle; direct compiler/API usage is the reliable path.
+- Gradle plugin **0.5** works with modern Gradle (7.6+ / 9.x). Use `compilerVersion = '0.4'` (latest compiler on Maven Central).
 - For production DSP, prefer the C-style `fun-dsp-v1` buffer ABI (Rust/C/TinyGo) or a future JVM buffer ABI.

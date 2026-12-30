@@ -1,17 +1,15 @@
 plugins {
     id 'java'
-    id 'de.inetsoftware.jwebassembly' version '0.4'
+    id 'de.inetsoftware.jwebassembly' version '0.5'
 }
 
-repositories {
-    mavenCentral()
-}
+repositories { mavenCentral() }
 
 dependencies {
     implementation 'de.inetsoftware:jwebassembly-api:0.4'
 }
 
-jwebassembly {
-    // Produces a wasm that exports fun_process_sample(sample, gainDb)
-    // Requires JDK + Gradle. See README.
+wasm {
+    compilerVersion = '0.4'
+    format = 'Binary'
 }
