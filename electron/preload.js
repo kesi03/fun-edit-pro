@@ -5,5 +5,6 @@ contextBridge.exposeInMainWorld('funEdit', {
     home: () => ipcRenderer.invoke('plugins:home'),
     list: () => ipcRenderer.invoke('plugins:list'),
     read: (manifestPath) => ipcRenderer.invoke('plugins:read', manifestPath),
+    openHome: () => ipcRenderer.invoke('plugins:openHome'),
   }
 });

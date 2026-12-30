@@ -50,6 +50,7 @@ function readPluginPackage(manifestPath) {
 ipcMain.handle('plugins:home', () => ensureDir(pluginsHome()));
 ipcMain.handle('plugins:list', () => listPluginPackages());
 ipcMain.handle('plugins:read', (_e, manifestPath) => readPluginPackage(manifestPath));
+ipcMain.handle('plugins:openHome', async () => { const dir = ensureDir(pluginsHome()); await require('electron').shell.openPath(dir); return dir; });
 
 function createWindow() {
   const win = new BrowserWindow({

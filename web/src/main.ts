@@ -93,7 +93,7 @@ app.innerHTML = `
       <div style="margin-bottom:8px;color:#bbb;font-size:12px">Bundled plugins load from the app. Imported .zip/.json/.wasm/.js packages are saved as browser slots (IndexedDB).</div>
       <div id="pluginMgrList"></div>
       <div id="pluginMgrDrop" style="margin-top:10px;padding:10px;border:1px dashed #688;color:#bcd;background:#1a2028;text-align:center">Drop plugin .zip / .json+.wasm+.js files here</div>
-      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="pluginMgrImport">Import Package...</button><button id="pluginMgrFolder">Import Folder...</button><button id="pluginMgrRefresh">Refresh</button></div>
+      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="pluginMgrImport">Import Package...</button><button id="pluginMgrFolder">Import Folder...</button><button id="pluginMgrOpenHome">Open Plugins Folder</button><button id="pluginMgrRefresh">Refresh</button></div>
     </div>
   </div>
   <div id="assignFxModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1002;align-items:center;justify-content:center">
@@ -1146,6 +1146,10 @@ async function openPluginManager(){
   (document.getElementById('pluginMgrClose') as HTMLButtonElement).onclick=close;
   (document.getElementById('pluginMgrImport') as HTMLButtonElement).onclick=()=> (document.getElementById('pluginInput') as HTMLInputElement).click();
   (document.getElementById('pluginMgrFolder') as HTMLButtonElement | null)?.addEventListener('click', ()=>{ void pickPluginFolder(); });
+  (document.getElementById('pluginMgrOpenHome') as HTMLButtonElement | null)?.addEventListener('click', async ()=>{
+    const api=(window as any).funEdit?.plugins; if(!api?.openHome){ statusEl.textContent='Open Plugins Folder is available in Electron.'; return; }
+    const dir = await api.openHome(); statusEl.textContent = `Opened plugins folder: ${dir}`;
+  });
   let activeCat = 'All';
   let activeSource = 'All';
   const render=async()=>{
