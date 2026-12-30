@@ -1,0 +1,17 @@
+{
+  "pluginId": "fun.softclip",
+  "presets": [
+    {
+      "name": "Warm",
+      "values": {
+        "gainDb": 4
+      }
+    },
+    {
+      "name": "Hot",
+      "values": {
+        "gainDb": 12
+      }
+    }
+  ]
+}

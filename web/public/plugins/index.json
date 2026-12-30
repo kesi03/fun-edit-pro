@@ -1,5 +1,7 @@
 {
   "plugins": [
-    "gain.json"
+    "gain.json",
+    "toneboost.json",
+    "softclip.json"
   ]
 }

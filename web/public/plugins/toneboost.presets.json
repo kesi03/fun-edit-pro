@@ -1,0 +1,17 @@
+{
+  "pluginId": "fun.toneboost",
+  "presets": [
+    {
+      "name": "Bright",
+      "values": {
+        "gainDb": 4
+      }
+    },
+    {
+      "name": "Warm",
+      "values": {
+        "gainDb": 2
+      }
+    }
+  ]
+}

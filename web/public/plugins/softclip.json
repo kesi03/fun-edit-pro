@@ -1,0 +1,27 @@
+{
+  "id": "fun.softclip",
+  "name": "Soft Clip (Plugin)",
+  "version": "1.0.0",
+  "author": "FunEdit",
+  "category": "Distortion",
+  "description": "Soft clip demo plugin (manifest-only).",
+  "abi": "fun-dsp-v1",
+  "wasm": null,
+  "icon": null,
+  "presets": "softclip.presets.json",
+  "params": [
+    {
+      "id": "gainDb",
+      "name": "Drive",
+      "type": "float",
+      "min": -6,
+      "max": 24,
+      "default": 6,
+      "step": 0.1,
+      "unit": "dB"
+    }
+  ],
+  "entry": {
+    "process": "process_gain"
+  }
+}
