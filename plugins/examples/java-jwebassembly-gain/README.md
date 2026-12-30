@@ -5,20 +5,25 @@ Prototype showing the **Java/Kotlin -> WASM** path using [JWebAssembly](https://
 ## What this demonstrates
 - Java source exports `fun_process_sample(sample, gainDb)` via JWebAssembly `@Export`.
 - Fun Edit Pro host detects this scalar export and calls it per sample (`fun-jvm-scalar-v1` adapter).
+- A compiled `gain.wasm` is included (built with JWebAssembly compiler 0.4).
 
-## Build (requires JDK + Gradle)
-```bash
-gradle build
-# or use the JWebAssembly Gradle plugin task configured by your environment
+## Build (direct compiler, works with modern JDK/Gradle setups)
+```powershell
+$JWA="path/to/jwebassembly-compiler-0.4.jar;path/to/jwebassembly-api-0.4.jar"
+javac -classpath jwebassembly-api-0.4.jar -d out src/main/java/funedit/plugins/GainPlugin.java
+java -classpath "out;$JWA" de.inetsoftware.jwebassembly.JWebAssembly ...
 ```
 
-The JWebAssembly Gradle plugin: https://github.com/i-net-software/JWebAssembly-Gradle
+Practical build (used here): compile class with `javac`, then call `JWebAssembly` API to emit `.wasm`.
+
+```bash
+# Download compiler + api jars (0.4) from Maven Central
+# javac -classpath jwebassembly-api-0.4.jar -d classes src/main/java/funedit/plugins/GainPlugin.java
+# then run a small harness that calls JWebAssembly.addFile(...).compileToBinary(...)
+```
 
 ## Notes / caveats
 - This is a **prototype scalar ABI** (simple, but not efficient for big buffers).
+- JWebAssembly 0.4 (latest on Maven Central) is old; avoid unsupported Java stdlib calls (e.g. `Math.pow` may fail). Use simple float ops.
+- The old Gradle plugin is not compatible with modern Gradle; direct compiler/API usage is the reliable path.
 - For production DSP, prefer the C-style `fun-dsp-v1` buffer ABI (Rust/C/TinyGo) or a future JVM buffer ABI.
-- JWebAssembly compiles JVM bytecode to WASM; it is not a full JVM and native Java APIs need replacements/imports.
-- Wasm GC/exception modes (`wasm.use_gc` / `wasm.use_eh`) may affect runtime compatibility; test with your target browser/runtime.
-
-## NetWasm (C# alternative)
-For C#/.NET, see [NetWasm](https://www.netwasm.com/) as a separate AOT compiler path. It targets standalone Wasm/WASI components; integrating it with Fun Edit Pro's simple plugin ABI would also need an adapter.

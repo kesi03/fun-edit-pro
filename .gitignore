@@ -22,3 +22,7 @@ npm-debug.log*
 
 # Plugin build artifacts
 plugins/dist/
+
+# JWebAssembly/Gradle temp
+plugins/examples/**/.gradle/
+plugins/examples/**/build/

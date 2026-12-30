@@ -10,12 +10,12 @@ object GainPlugin {
     @Export(name = "fun_process_sample")
     @JvmStatic
     fun processSample(sample: Float, gainDb: Float): Float {
-        val g = kotlin.math.pow(10.0, (gainDb / 20.0).toDouble()).toFloat()
+        // Simple linear gain approximation for JWebAssembly compatibility.
+        var g = 1.0f + (gainDb / 6.0f)
+        if (g < 0.0f) g = 0.0f
         val x = sample * g
-        return when {
-            x > 1.0f -> 1.0f
-            x < -1.0f -> -1.0f
-            else -> x
-        }
+        if (x > 1.0f) return 1.0f
+        if (x < -1.0f) return -1.0f
+        return x
     }
 }
