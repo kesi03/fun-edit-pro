@@ -538,7 +538,7 @@ function renderMixer(){
     </div>`;
     const sends = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 6px">${sendsState.map((s,n)=>sendCell(s,n)).join('')}</div>`;
     const insState = ensureTrackInserts(i);
-    const inserts = insState.map((s,si)=>{ const fx=s.effectId?getEffectById(s.effectId):null; return `<div data-insert="${i}" data-slot="${si}" style="font-size:10px;background:${fx?'#dbe7f3':'#e7e7e7'};border:1px solid #888;padding:4px;${si===0?'margin-bottom:4px;':''}cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${fx?fx.name:'+ Add effect'}</div>`; }).join('');
+    const inserts = insState.map((s,si)=>{ const fx=s.effectId?getEffectById(s.effectId):null; return `<div data-insert="${i}" data-slot="${si}" style="font-size:10px;background:${fx?'#dbe7f3':'#e7e7e7'};border:1px solid #888;padding:4px;${si===0?'margin-bottom:4px;':''}cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${fx?(fx.manifest?.name||fx.name||'Effect'):'+ Add effect'}</div>`; }).join('');
     const inputSec = `<div style="font-size:10px;font-weight:700;margin-bottom:4px">${i+1}. ${t.name}</div>
       <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${Math.round(t.gain*100)}%</span></div>
       <div style="display:flex;justify-content:center;padding:4px 0"><audio-ui-knob data-mix="gainknob" data-i="${i}" value="${Math.round(t.gain*100)}" min="0" max="150" step="1" size="sm"></audio-ui-knob></div>`;
@@ -663,15 +663,18 @@ function renderMixer(){
           <button data-openfx="cep.bassboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LOW</button>
           <button data-openfx="cep.trebleboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">HIGH</button>
         </div>`, '#cfd2d3')}
-      ${sec('m-ret','FX RETURNS',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 6px">${masterReturns.map((r,n)=>{ const fx=r.effectId?getEffectById(r.effectId):null; const label=fx?fx.name:`Return ${n+1}`; return `<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:5px;min-width:0">
+      ${sec('m-ret','FX RETURNS',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 6px">${masterReturns.map((r,n)=>{ const fx=r.effectId?getEffectById(r.effectId):null; const label=fx?(fx.manifest?.name||fx.name||'FX'):`Return ${n+1}`; return `<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:5px;min-width:0">
           <span style="width:10px;font-weight:700;color:#222">${n+1}</span>
           <audio-ui-knob data-returnlevel="${n}" value="${Math.round((r.level??0.8)*100)}" min="0" max="100" step="1" size="xs" style="transform:scale(0.64);transform-origin:left center;margin:-8px -12px -8px -6px"></audio-ui-knob>
-          <div style="display:flex;flex-direction:column;gap:2px;justify-content:center;margin-left:2px">
-            <button data-returnfx="${n}" title="${label}" style="padding:1px 3px;font-size:6px;line-height:1.1;background:#d8d8d8;color:#222;font-weight:700;min-width:28px;border:1px solid #777;max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">FX</button>
-            <button data-returnact="${n}" style="padding:1px 3px;font-size:6px;line-height:1.1;background:${r.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:28px;border:1px solid #777">ACT</button>
+          <div style="display:flex;flex-direction:column;gap:2px;justify-content:center;margin-left:2px;min-width:62px">
+            <button data-returnfx="${n}" title="${label}" style="padding:2px 4px;font-size:7px;line-height:1.1;background:${fx?'#7ec8ff':'#d8d8d8'};color:#111;font-weight:700;min-width:62px;max-width:72px;border:1px solid #777;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fx?(fx.manifest?.name||fx.name||'FX'):'FX'}</button>
+            <div style="display:flex;gap:2px">
+              <button data-returnassign="${n}" title="Assign effect" style="padding:1px 3px;font-size:6px;line-height:1.1;background:#d0d0d0;color:#222;font-weight:700;min-width:28px;border:1px solid #777">SET</button>
+              <button data-returnact="${n}" style="padding:1px 3px;font-size:6px;line-height:1.1;background:${r.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:28px;border:1px solid #777">ACT</button>
+            </div>
           </div>
         </div>`; }).join('')}</div>`,'#c5c8c9')}
-      ${sec('m-ins','INSERTS', masterInserts.map((s,si)=>{ const fx=s.effectId?getEffectById(s.effectId):null; return `<div data-insert="master" data-slot="${si}" style="font-size:10px;background:${fx?'#dbe7f3':'#e7e7e7'};border:1px solid #888;padding:4px;${si===0?'margin-bottom:4px;':''}cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${fx?fx.name:'+ Add effect'}</div>`; }).join('') ,'#bfc2c3')}
+      ${sec('m-ins','INSERTS', masterInserts.map((s,si)=>{ const fx=s.effectId?getEffectById(s.effectId):null; return `<div data-insert="master" data-slot="${si}" style="font-size:10px;background:${fx?'#dbe7f3':'#e7e7e7'};border:1px solid #888;padding:4px;${si===0?'margin-bottom:4px;':''}cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${fx?(fx.manifest?.name||fx.name||'Effect'):'+ Add effect'}</div>`; }).join('') ,'#bfc2c3')}
       <div style="margin-top:auto;padding:10px 8px;background:#9ea2a5;display:flex;flex-direction:column;align-items:center;gap:8px">
         <div style="font-size:10px;font-weight:700">${masterPanText}</div>
         <div style="position:relative;width:72px;height:54px">
@@ -713,7 +716,8 @@ function renderMixer(){
   el.querySelectorAll('[data-fxopen]').forEach(k=>{ const h=()=>{ const id=(k as HTMLElement).dataset.fxopen!; const fx=getEffectById(id); if(fx) showEffectDialog(fx); }; k.addEventListener('dblclick', h); });
   el.querySelectorAll('[data-eqgraph]').forEach(btn=>btn.addEventListener('click', ()=>{ openEqGraph(); }));
   el.querySelectorAll('[data-returnact]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnact); if(masterReturns[n]){ masterReturns[n].active=!masterReturns[n].active; renderMixer(); statusEl.textContent = `Return ${n+1} ${masterReturns[n].active?'active':'inactive'}`; } }));
-  el.querySelectorAll('[data-returnfx]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnfx); openAssignEffectDialog({kind:'return', index:n}); }));
+  el.querySelectorAll('[data-returnfx]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnfx); const fxId = masterReturns[n]?.effectId; const fx = fxId ? getEffectById(fxId) : null; if(fx) showEffectDialog(fx); else openAssignEffectDialog({kind:'return', index:n}); }));
+  el.querySelectorAll('[data-returnassign]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnassign); openAssignEffectDialog({kind:'return', index:n}); }));
   el.querySelectorAll('[data-returnlevel]').forEach(inp=>{ const h=(e:any)=>{ const n=Number((inp as HTMLElement).dataset.returnlevel); if(masterReturns[n]) masterReturns[n].level=Math.max(0,Math.min(1,Number(e?.detail?.value ?? (inp as any).value ?? 0)/100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
 }
 
