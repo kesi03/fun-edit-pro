@@ -1193,18 +1193,56 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
     process: (channels, params, ctx) => {
       if(jsProcess){ try { jsProcess({ channels, params, sampleRate: ctx.sampleRate, context: ctx }); return; } catch(e){ console.warn('js plugin process failed', e); } }
       const exp:any = instance?.instance?.exports as any;
-      if(exp && exp.memory && (typeof exp.process === 'function' || typeof exp.process_gain === 'function')){
-        for(const d of channels){
-          const len=d.length; const ptr = exp.alloc ? exp.alloc(len) : 0;
-          if(ptr && exp.memory){
-            const mem=new Float32Array(exp.memory.buffer, ptr, len); mem.set(d);
-            if(typeof exp.process_gain === 'function') exp.process_gain(ptr, len, ctx.sampleRate, 1, Number(params.gainDb ?? 0));
-            else exp.process(ptr, len, ctx.sampleRate, 1);
+      if(exp && exp.memory){
+        const api = typeof exp.fun_plugin_api_version === 'function' ? Number(exp.fun_plugin_api_version()) : 1;
+        const gainDb = Number(params.gainDb ?? 0);
+        // JVM/JWebAssembly-friendly buffer ABI: getBufferPtr()/getBufferLen() + processBuffer(len,sr,ch,gainDb)
+        const getBufPtr = exp.getBufferPtr || exp.get_buffer_ptr || exp.bufferPtr;
+        const getBufLen = exp.getBufferLen || exp.get_buffer_len || exp.bufferLen;
+        const processBuffer = exp.processBuffer || exp.process_buffer || exp.fun_process_buffer;
+        if(typeof getBufPtr === 'function' && typeof processBuffer === 'function'){
+          const ptr = getBufPtr()|0;
+          const cap = typeof getBufLen === 'function' ? (getBufLen()|0) : channels[0]?.length || 0;
+          for(const d of channels){
+            const len = Math.min(d.length, cap || d.length);
+            const mem=new Float32Array(exp.memory.buffer, ptr, len); mem.set(d.subarray(0,len));
+            processBuffer(len, ctx.sampleRate, 1, gainDb);
             d.set(mem);
-            if(exp.free) exp.free(ptr,len);
           }
+          return;
         }
-        return;
+        // v1/v2 C-style ABI (buffer in linear memory)
+        const processFn = exp.fun_process || exp.process;
+        const processGainFn = exp.fun_process_gain || exp.process_gain;
+        if(typeof processFn === 'function' || typeof processGainFn === 'function'){
+          const alloc = exp.alloc || exp.fun_alloc;
+          const freeFn = exp.free || exp.fun_free;
+          for(const d of channels){
+            const len=d.length;
+            // v1 convention: alloc(sampleCount) -> byte ptr into linear memory
+            const ptr = alloc ? alloc(len) : 0;
+            if((ptr || ptr===0) && exp.memory){
+              let mem: Float32Array;
+              try { mem=new Float32Array(exp.memory.buffer, ptr, len); mem.set(d); }
+              catch { mem=new Float32Array(exp.memory.buffer, 0, len); mem.set(d); }
+              if(typeof processGainFn === 'function') processGainFn(ptr, len, ctx.sampleRate, 1, gainDb);
+              else processFn(ptr, len, ctx.sampleRate, 1);
+              try { d.set(new Float32Array(exp.memory.buffer, ptr, len)); }
+              catch { d.set(new Float32Array(exp.memory.buffer, 0, len)); }
+              if(freeFn && alloc) { try { freeFn(ptr,len); } catch { try { freeFn(ptr,len*4); } catch {} } }
+            }
+          }
+          void api;
+          return;
+        }
+        // scalar per-sample ABI (prototype for JVM/JWebAssembly exports): fun_process_sample(sample, gainDb) -> sample
+        const scalar = exp.fun_process_sample || exp.processSample;
+        if(typeof scalar === 'function'){
+          for(const d of channels){
+            for(let i=0;i<d.length;i++) d[i] = Number(scalar(d[i], gainDb));
+          }
+          return;
+        }
       }
       const g = Math.pow(10, Number(params.gainDb ?? 0)/20);
       for(const d of channels) for(let i=0;i<d.length;i++) d[i]*=g;

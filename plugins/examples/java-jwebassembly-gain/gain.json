@@ -1,0 +1,15 @@
+{
+  "id": "example.java_jwebassembly_gain",
+  "name": "Java Gain (JWebAssembly prototype)",
+  "version": "0.1.0",
+  "author": "FunEdit",
+  "category": "Amplitude",
+  "description": "Prototype Java->WASM plugin built with JWebAssembly. Exports scalar fun_process_sample; host uses JVM scalar adapter.",
+  "abi": "fun-jvm-scalar-v1",
+  "wasm": "gain.wasm",
+  "recommendedToolchain": "JWebAssembly (https://github.com/i-net-software/JWebAssembly)",
+  "params": [
+    { "id": "gainDb", "name": "Gain", "type": "float", "min": -24, "max": 24, "default": 0, "step": 0.1, "unit": "dB" }
+  ],
+  "entry": { "kind": "wasm-export", "processSample": "fun_process_sample" }
+}

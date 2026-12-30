@@ -1,0 +1,13 @@
+{
+  "id": "example.csharp_netwasm_gain",
+  "name": "C# Gain (NetWasm prototype)",
+  "version": "0.1.0",
+  "author": "FunEdit",
+  "category": "Amplitude",
+  "description": "Prototype C#/.NET path via NetWasm AOT compiler. NetWasm emits standalone Wasm/WASI components; Fun Edit Pro integration needs an export/ABI adapter.",
+  "abi": "fun-jvm-scalar-v1-prototype",
+  "recommendedToolchain": "NetWasm (https://www.netwasm.com/)",
+  "params": [
+    { "id": "gainDb", "name": "Gain", "type": "float", "min": -24, "max": 24, "default": 0, "step": 0.1, "unit": "dB" }
+  ]
+}

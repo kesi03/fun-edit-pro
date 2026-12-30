@@ -188,14 +188,21 @@ See `plugins/examples/`:
 - **C / C++**: compile to WASM (clang/emscripten). Best for DSP.
 - **Rust**: compile to WASM (`wasm32-unknown-unknown`/wasm-pack). Best for DSP.
 - **Go**: TinyGo -> WASM.
-- **C#**: .NET NativeAOT-LLVM / WASI toolchains (experimental) or JS interop for UI plugins.
+- **C#**: [NetWasm](https://www.netwasm.com/) compiles C#/.NET CIL to standalone Wasm/WASI components (AOT). For Fun Edit Pro's simple function-export plugin ABI, an export/ABI adapter is needed; JS interop is the easiest path today.
 - **Python**: Pyodide (JS runtime) for prototyping; WASM-compiled Python DSP is possible but heavy.
 - **JavaScript**: native `fun-js-v1` plugins (quick prototyping).
 - **TypeScript**: compile to JS and package as `fun-js-v1`.
-- **Kotlin**: Kotlin/Wasm (experimental) or Kotlin/JS.
-- **Java**: Java->WASM toolchains (experimental) or transpile to JS.
+- **Kotlin**: **JWebAssembly** can compile Kotlin/JVM bytecode to WASM; Kotlin/JS is also viable for `fun-js-v1`.
+- **Java**: **[JWebAssembly](https://github.com/i-net-software/JWebAssembly)** compiles Java bytecode to WASM (`.wasm`/`.wat`) and can also handle other JVM languages. Use `@Export`/`@Import` (`de.inetsoftware:jwebassembly-api`) and Gradle/Maven integration. Caveat: not a full JVM; Fun Edit Pro's current `fun-dsp-v1` float-buffer ABI may need an adapter (memory/layout differs from the simple C-style ABI).
 
 Additional example folders: `plugins/examples/ts-gain`, `plugins/examples/go-gain`, `plugins/examples/csharp-gain`, `plugins/examples/python-gain`, `plugins/examples/kotlin-gain`, `plugins/examples/java-gain`.
+
+## JVM / .NET prototype ABI (adapter)
+For JWebAssembly/NetWasm-style exports, the host also supports a prototype scalar ABI:
+- export `fun_process_sample(sample: f32, gainDb: f32) -> f32` (or `processSample`)
+- manifest: `"abi": "fun-jvm-scalar-v1"`
+
+This is simple but per-sample (not efficient). It exists to make Java/Kotlin/C# WASM prototypes loadable; prefer buffer ABIs (`fun-dsp-v1` / v2) for real DSP.
 
 ## Zip packaging
 Plugins can be distributed as a single `.zip` for easy upload:
