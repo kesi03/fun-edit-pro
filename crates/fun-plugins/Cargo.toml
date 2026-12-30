@@ -1,0 +1,19 @@
+[package]
+name = "fun-plugins"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+clap = []
+vst2 = []
+vst3 = []
+all-formats = ["clap", "vst2", "vst3"]
+
+[dependencies]
+fun-core.workspace = true
+fun-dsp.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

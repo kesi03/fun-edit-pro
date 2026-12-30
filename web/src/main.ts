@@ -1,0 +1,933 @@
+import './style.css'
+import WaveSurfer from 'wavesurfer.js'
+import { builtInEffects, type BuiltInEffect, type PluginManifest, type Preset } from './effects'
+import './components/audio-ui/knob/element'
+import './components/audio-ui/css/knob.css'
+
+type Clip = { name: string; buffer: AudioBuffer; start: number } // start in seconds
+type Track = { name: string; clips: Clip[]; gain: number; pan: number; mute: boolean; solo: boolean }
+
+const app = document.querySelector<HTMLDivElement>('#app')!
+app.innerHTML = `
+  <div class="menu" id="menuBar">
+    <span class="menu-item" data-menu="file"><b>File</b></span>
+    <span class="menu-item" data-menu="edit"><b>Edit</b></span>
+    <span class="menu-item" data-menu="view"><b>View</b></span>
+    <span class="menu-item" data-menu="effects"><b>Effects</b></span>
+    <span class="menu-item" data-menu="generate"><b>Generate</b></span>
+    <span class="menu-item" data-menu="favorites"><b>Favorites</b></span>
+    <span class="menu-item" data-menu="options"><b>Options</b></span>
+    <span class="menu-item" data-menu="window"><b>Window</b></span>
+    <span class="menu-item" data-menu="help"><b>Help</b></span>
+  </div>
+  <div id="menuDropdown" class="menu-dropdown" style="display:none;padding:6px 10px;background:#e6e6e6;color:#111;border-bottom:1px solid #999;font-size:13px"></div>
+  <div class="toolbar">
+    <button id="newBtn">New</button>
+    <button id="importBtn">Open/Import</button>
+    <input id="fileInput" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" style="display:none" />
+    <input id="projectInput" type="file" accept=".json,application/json" style="display:none" />
+    <input id="pluginInput" type="file" accept=".json,.wasm,.png,.presets,.preset,.presets.json,application/json" multiple style="display:none" />
+    <button id="exportBtn">Save/Export WAV</button>
+    <button id="addTrackBtn">Add Track</button>
+    <span style="margin-left:8px"></span>
+    <button id="setStartBtn">Set Start</button>
+    <button id="setEndBtn">Set End</button>
+    <button id="setLoopEndBtn">Set Loop End</button>
+    <button id="trimBtn">Trim</button>
+    <span style="margin-left:8px"></span>
+    <button id="editViewBtn">Edit View</button>
+    <button id="multiViewBtn">Multitrack View</button>
+    <button id="mixerViewBtn">Mixer</button>
+    <span class="label">Fun Edit Pro (web + WASM DSP + Electron/GitHub Pages)</span>
+    <span style="margin-left:auto;display:flex;align-items:center;gap:8px;color:#dce8f7;font-size:12px">Master <audio-ui-knob id="masterKnob" value="100" min="0" max="150" step="1" size="sm"></audio-ui-knob></span>
+  </div>
+  <div class="main">
+    <div class="panel files">
+      <div class="label">Tracks</div>
+      <div id="trackList"></div>
+    </div>
+    <div class="editor">
+      <div class="panel wave">
+        <div class="label" id="viewLabel">Multitrack View (WASM DSP)</div>
+        <div id="waveSurfer" style="display:none;height:220px;background:#12203a"></div>
+        <canvas id="waveCanvas"></canvas>
+        <div id="mixerView" style="display:none;height:100%;overflow:auto;padding:10px;background:#141a22"></div>
+      </div>
+      <div class="panel">
+        <div class="label">Selection / Markers</div>
+        <div id="selection">Start: 0:00.000  End: 0:00.000  Loop End: 0:00.000</div>
+      </div>
+    </div>
+  </div>
+  <div class="transport" id="bottomBar">
+    <button id="rewBtn">|&lt;</button>
+    <button id="playBtn2">Play</button>
+    <button id="pauseBtn">Pause</button>
+    <button id="stopBtn2">Stop</button>
+    <button id="recordBtn">Record</button>
+    <label><input type="checkbox" id="loopChk" /> Loop</label>
+    <span id="time">0:00.000</span>
+    <span id="markerReadout" style="margin-left:12px;font-size:12px"></span>
+    <span style="margin-left:auto;font-size:11px;color:#9fb0c7">L/R</span>
+    <div style="width:120px;height:10px;background:#0b0f14;border:1px solid #445"><div id="meterL" style="height:4px;width:0%;background:#2ecc71"></div><div id="meterR" style="height:4px;width:0%;background:#2ecc71;margin-top:2px"></div></div>
+  </div>
+  <div id="ctxMenu" style="display:none;position:fixed;z-index:999;background:#1f1f1f;color:#eee;border:1px solid #555;min-width:200px;font-size:13px;box-shadow:2px 2px 10px rgba(0,0,0,.6)"></div>
+  <div id="fxModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;align-items:center;justify-content:center">
+    <div style="width:min(520px,94vw);background:#1b1f27;color:#eee;border:1px solid #556;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.6);font:13px Tahoma, sans-serif">
+      <div id="fxTitle" style="font-weight:bold;margin-bottom:8px">Effect</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">Preset: <select id="fxPreset" style="flex:1;background:#111;color:#eee;border:1px solid #555;padding:4px"></select> <button id="fxApplyPreset">Load</button></div>
+      <div id="fxParams"></div>
+      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end">
+        <button id="fxPreview">Preview (apply)</button>
+        <button id="fxCancel">Cancel</button>
+        <button id="fxOk">OK</button>
+      </div>
+      <div style="margin-top:8px;color:#aaa;font-size:11px">Plugin standard: .wasm + .json + .png icon + .presets.json</div>
+    </div>
+  </div>
+  <div class="status" id="status">Ready. 0:00.000</div>
+`
+
+const statusEl = document.getElementById('status')!
+const trackList = document.getElementById('trackList')!
+const canvas = document.getElementById('waveCanvas') as HTMLCanvasElement
+const ctx = canvas.getContext('2d')!
+const fileInput = document.getElementById('fileInput') as HTMLInputElement
+const loopChk = document.getElementById('loopChk') as HTMLInputElement
+const timeEl = document.getElementById('time')!
+
+let audioCtx: AudioContext | null = null
+let tracks: Track[] = [{ name: 'Track 1', clips: [], gain: 1, pan: 0, mute: false, solo: false }, { name: 'Track 2', clips: [], gain: 1, pan: 0, mute: false, solo: false }]
+let selectedTrack = 0
+let source: AudioBufferSourceNode | null = null
+let workletNode: AudioWorkletNode | null = null
+let startAt = 0
+let pausedAt = 0
+let playing = false
+let wasm: any = null
+let useWorklet = false
+let ws: WaveSurfer | null = null
+let wsClipName: string | null = null
+let markerStart: number | null = null
+let markerEnd: number | null = null
+let markerLoopEnd: number | null = null
+let bookmarks: {name:string,start:number,end:number}[] = []
+let pendingBookmarkStart: number | null = null
+function renderBookmarks(){
+  const el=document.getElementById('bookmarkList'); if(!el) return;
+  if(bookmarks.length===0){ el.innerHTML='<div style="color:#8fa3bb">No bookmarks</div>'; return; }
+  el.innerHTML = bookmarks.map((b,i)=>`<div data-bm="${i}" style="padding:2px 0;cursor:pointer;border-bottom:1px solid #2f3a48">${b.name}: ${fmtTime(b.start)} - ${fmtTime(b.end)}</div>`).join('');
+  el.querySelectorAll('[data-bm]').forEach(n=>n.addEventListener('click', ()=>{ const b=bookmarks[Number((n as HTMLElement).dataset.bm)]; if(!b) return; markerStart=b.start; markerEnd=b.end; pausedAt=b.start; updateMarkerReadout(); draw(); statusEl.textContent=`Jumped to ${b.name}`; }));
+}
+let viewMode: 'edit' | 'multitrack' | 'mixer' = 'multitrack'
+let zoomPxPerSec = 80
+let scrollSec = 0
+let clipboard: AudioBuffer | null = null
+let undoStack: string[] = []
+let redoStack: string[] = []
+function snapshot(){ undoStack.push(JSON.stringify({tracks: tracks.map(t=>({name:t.name,gain:t.gain,pan:t.pan,mute:t.mute,solo:t.solo,clips:t.clips.map(c=>({name:c.name,start:c.start,sr:c.buffer.sampleRate,ch:c.buffer.numberOfChannels,data:Array.from({length:c.buffer.numberOfChannels},(_,i)=>Array.from(c.buffer.getChannelData(i)))}))})), selectedTrack, markerStart, markerEnd, markerLoopEnd })); if(undoStack.length>50) undoStack.shift(); redoStack=[] }
+function restore(state:string){ const s=JSON.parse(state); tracks = s.tracks.map((t:any)=>({name:t.name,gain:t.gain,pan:t.pan??0,mute:t.mute,solo:t.solo,clips:t.clips.map((c:any)=>{ const b=ensureCtx().createBuffer(c.ch,c.data[0].length,c.sr); for(let i=0;i<c.ch;i++) b.getChannelData(i).set(Float32Array.from(c.data[i])); return {name:c.name,start:c.start,buffer:b} })})); selectedTrack=s.selectedTrack||0; markerStart=s.markerStart; markerEnd=s.markerEnd; markerLoopEnd=s.markerLoopEnd; refreshList(); draw(); updateMarkerReadout(); }
+function undo(){ const st=undoStack.pop(); if(!st){ statusEl.textContent='Nothing to undo.'; return } redoStack.push(JSON.stringify({tracks: tracks.map(t=>({name:t.name,gain:t.gain,pan:t.pan,mute:t.mute,solo:t.solo,clips:t.clips.map(c=>({name:c.name,start:c.start,sr:c.buffer.sampleRate,ch:c.buffer.numberOfChannels,data:Array.from({length:c.buffer.numberOfChannels},(_,i)=>Array.from(c.buffer.getChannelData(i)))}))})), selectedTrack, markerStart, markerEnd, markerLoopEnd })); restore(st); statusEl.textContent='Undo.' }
+function redo(){ const st=redoStack.pop(); if(!st){ statusEl.textContent='Nothing to redo.'; return } snapshot(); restore(st); statusEl.textContent='Redo.' }
+
+function fmtTime(sec: number) {
+  if (!isFinite(sec) || sec < 0) sec = 0
+  const m = Math.floor(sec / 60)
+  const s = Math.floor(sec % 60)
+  const ms = Math.floor((sec % 1) * 1000)
+  return `${m}:${String(s).padStart(2,'0')}.${String(ms).padStart(3,'0')}`
+}
+function ensureCtx() { if (!audioCtx) audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)(); return audioCtx }
+
+async function ensureWorklet() {
+  const ac = ensureCtx(); if (workletNode) return workletNode
+  try {
+    const url = new URL('./audio-worklet.ts', import.meta.url)
+    await ac.audioWorklet.addModule(url)
+    workletNode = new AudioWorkletNode(ac, 'fun-player', { outputChannelCount: [2] })
+    workletNode.connect(ac.destination)
+    workletNode.port.onmessage = (e) => {
+      const d = e.data
+      if (d.type === 'ended') { playing = false; pausedAt = 0; statusEl.textContent = 'Playback finished.' }
+      if (d.type === 'pos' && playing) {
+        const sr = ac.sampleRate || 48000
+        pausedAt = d.pos / sr
+      }
+    }
+    useWorklet = true
+    return workletNode
+  } catch (e) { console.warn('AudioWorklet unavailable, falling back', e); useWorklet = false; return null }
+}
+
+function renderMixdown(): AudioBuffer {
+  const ac = ensureCtx()
+  let end = 1
+  for (const t of tracks) for (const c of t.clips) end = Math.max(end, c.start + c.buffer.duration)
+  const len = Math.ceil(end * ac.sampleRate)
+  const out = ac.createBuffer(2, len, ac.sampleRate)
+  const anySolo = tracks.some(t => t.solo)
+  for (const t of tracks) {
+    if (t.mute || (anySolo && !t.solo)) continue
+    for (const c of t.clips) {
+      const start = Math.floor(c.start * ac.sampleRate)
+      const pan = Math.max(-1, Math.min(1, t.pan||0));
+      const lg = t.gain * (pan <= 0 ? 1 : 1 - pan);
+      const rg = t.gain * (pan >= 0 ? 1 : 1 + pan);
+      for (let ch=0; ch<2; ch++) {
+        const dst = out.getChannelData(ch)
+        const src = c.buffer.getChannelData(Math.min(ch, c.buffer.numberOfChannels-1))
+        const g = (ch===0 ? lg : rg) * masterGain;
+        for (let i=0; i<src.length && start+i < dst.length; i++) dst[start+i] += src[i] * g
+      }
+    }
+  }
+  // clamp
+  for (let ch=0; ch<2; ch++){ const d=out.getChannelData(ch); for(let i=0;i<d.length;i++) d[i]=Math.max(-1,Math.min(1,d[i])) }
+  return out
+}
+
+async function loadMixToWorklet() {
+  const node = await ensureWorklet(); if (!node) return null
+  const mix = renderMixdown()
+  const channels: ArrayBuffer[] = [mix.getChannelData(0).slice().buffer, mix.getChannelData(1).slice().buffer]
+  node.port.postMessage({ type: 'load', channels }, channels)
+  node.port.postMessage({ type: 'loop', value: loopChk.checked })
+  return mix
+}
+
+function draw() {
+  const r = canvas.getBoundingClientRect()
+  canvas.width = Math.max(300, Math.floor(r.width))
+  canvas.height = Math.max(260, Math.floor(r.height))
+  ctx.fillStyle = '#12203a'; ctx.fillRect(0,0,canvas.width,canvas.height)
+  const rulerH = 24
+  const total = (()=>{ let m=5; for(const t of tracks) for(const c of t.clips) m=Math.max(m,c.start+c.buffer.duration); const sc=selectedClip(); if(viewMode==='edit'&&sc) m=Math.max(m,sc.buffer.duration); return Math.max(m, 5) })()
+  const pxPerSec = zoomPxPerSec
+  const viewStart = scrollSec
+  const viewEnd = viewStart + canvas.width/pxPerSec
+  const xForTime = (tt:number)=> (tt-viewStart)*pxPerSec
+  // ruler
+  ctx.fillStyle = '#d7d7d7'; ctx.fillRect(0,0,canvas.width,rulerH)
+  ctx.strokeStyle = '#888'; ctx.beginPath(); ctx.moveTo(0,rulerH); ctx.lineTo(canvas.width,rulerH); ctx.stroke()
+  ctx.fillStyle = '#111'; ctx.font = '10px Tahoma'
+  const startSec = Math.max(0, Math.floor(viewStart))
+  const endSec = Math.ceil(viewEnd)+1
+  for (let s=startSec; s<=endSec; s++){
+    const x=xForTime(s)
+    ctx.strokeStyle = '#999'; ctx.beginPath(); ctx.moveTo(x,14); ctx.lineTo(x,rulerH); ctx.stroke()
+    if (s % 1 === 0) ctx.fillText(`${s}s`, x+2, 11)
+  }
+  // grid
+  ctx.strokeStyle = '#35507a'
+  for (let s=startSec; s<=endSec; s++){ const x=xForTime(s); ctx.beginPath(); ctx.moveTo(x,rulerH); ctx.lineTo(x,canvas.height); ctx.stroke() }
+
+  if (viewMode === 'edit') {
+    const clip = selectedClip()
+    const mid = rulerH + (canvas.height-rulerH)/2
+    ctx.strokeStyle='#29496f'; ctx.beginPath(); ctx.moveTo(0,mid); ctx.lineTo(canvas.width,mid); ctx.stroke()
+    if (clip) {
+      const data = clip.buffer.getChannelData(0)
+      ctx.strokeStyle = '#2cff6a'; ctx.beginPath()
+      if (wasm && wasm.compute_peaks) {
+        const bins = canvas.width
+        const peaks = wasm.compute_peaks(data, bins) as any
+        for (let i=0;i<bins && i*2+1<peaks.length;i++){ const y1=mid-peaks[i*2+1]*(mid*0.9); const y2=mid-peaks[i*2]*(mid*0.9); ctx.moveTo(i,y1); ctx.lineTo(i,y2) }
+      } else {
+        const step=Math.ceil(data.length/canvas.width)
+        for(let x=0;x<canvas.width;x++){ let min=1,max=-1; for(let j=x*step;j<Math.min(data.length,(x+1)*step);j++){const v=data[j]; if(v<min)min=v; if(v>max)max=v;} ctx.moveTo(x,mid-max*mid*0.9); ctx.lineTo(x,mid-min*mid*0.9) }
+      }
+      ctx.stroke()
+      ctx.fillStyle='#dbe7ff'; ctx.font='12px Tahoma'; ctx.fillText(`Edit View: ${clip.name} (${fmtTime(clip.buffer.duration)})`, 8, 16)
+    } else {
+      ctx.fillStyle='#dbe7ff'; ctx.fillText('Edit View: no clip selected (import audio first)', 8, 16)
+    }
+  } else {
+    const laneH = Math.max(50, (canvas.height-rulerH) / Math.max(1, tracks.length))
+    tracks.forEach((t, ti) => {
+      const y = rulerH + ti*laneH
+      ctx.fillStyle = ti===selectedTrack ? '#243f68' : '#182a46'
+      ctx.fillRect(0,y,canvas.width,laneH-2)
+      ctx.fillStyle = '#dbe7ff'; ctx.font = '12px Tahoma'; ctx.fillText(`${t.name}  ${t.mute?'[M]':''}${t.solo?'[S]':''}`, 6, y+14)
+      for (const c of t.clips) {
+        const x = xForTime(c.start)
+        const w = Math.max(2, c.buffer.duration * pxPerSec)
+        const cy = y+20, ch = laneH-28
+        ctx.fillStyle = t.mute ? '#666' : '#2f6fb8'
+        ctx.fillRect(x,cy,w,ch)
+        const data = c.buffer.getChannelData(0)
+        const mid = cy + ch/2
+        ctx.strokeStyle = '#d9f1ff'
+        ctx.beginPath()
+        if (wasm && wasm.compute_peaks) {
+          const bins = Math.max(10, Math.floor(w))
+          const peaks = wasm.compute_peaks(data, bins) as any
+          for (let i=0;i<bins && i*2+1<peaks.length;i++){ const y1=mid-peaks[i*2+1]*(ch*0.45); const y2=mid-peaks[i*2]*(ch*0.45); ctx.moveTo(x+i,y1); ctx.lineTo(x+i,y2) }
+        } else {
+          const step = Math.ceil(data.length / Math.max(1,w))
+          for (let i=0;i<w;i++){ let min=1,max=-1; for(let j=i*step;j<Math.min(data.length,(i+1)*step);j++){const v=data[j]; if(v<min)min=v; if(v>max)max=v;} const y1=mid-max*(ch*0.45); const y2=mid-min*(ch*0.45); ctx.moveTo(x+i,y1); ctx.lineTo(x+i,y2) }
+        }
+        ctx.stroke()
+        ctx.strokeStyle = '#eaf6ff'; ctx.strokeRect(x,cy,w,ch)
+        ctx.fillStyle = '#fff'; ctx.fillText(c.name, x+4, cy+12)
+      }
+    })
+  }
+
+  const drawMarker = (t:number|null,color:string,label:string)=>{ if(t==null) return; const x=xForTime(t); ctx.strokeStyle=color; ctx.beginPath(); ctx.moveTo(x,rulerH); ctx.lineTo(x,canvas.height); ctx.stroke(); ctx.fillStyle=color; ctx.fillRect(x-4,2,8,8); ctx.fillText(label,x+6,11) }
+  for(const b of bookmarks){ const x0=xForTime(b.start); const x1=xForTime(b.end); ctx.fillStyle='rgba(255,180,60,0.10)'; ctx.fillRect(x0,rulerH,Math.max(0,x1-x0),canvas.height-rulerH); ctx.fillStyle='#ffcc66'; ctx.fillText(b.name, x0+3, rulerH+12) }
+  if (markerStart!=null && markerEnd!=null){ const a=xForTime(Math.min(markerStart,markerEnd)); const b=xForTime(Math.max(markerStart,markerEnd)); ctx.fillStyle='rgba(80,200,120,0.12)'; ctx.fillRect(a,rulerH,Math.max(0,b-a),canvas.height-rulerH) }
+  drawMarker(markerStart,'#33ff77','S')
+  drawMarker(markerEnd,'#ffd24a','E')
+  drawMarker(markerLoopEnd,'#4ad8ff','L')
+  // playhead
+  const phx = xForTime(pausedAt)
+  ctx.strokeStyle = '#ff4b4b'; ctx.beginPath(); ctx.moveTo(phx,rulerH); ctx.lineTo(phx,canvas.height); ctx.stroke(); ctx.fillStyle='#ff4b4b'; ctx.beginPath(); ctx.moveTo(phx-5,2); ctx.lineTo(phx+5,2); ctx.lineTo(phx,rulerH-2); ctx.fill()
+  const selLen = (markerStart!=null && markerEnd!=null) ? Math.abs(markerEnd-markerStart) : 0
+  const selEl = document.getElementById('selection'); if(selEl) selEl.textContent = `Begin: ${fmtTime(markerStart??0)}  End: ${fmtTime(markerEnd??0)}  Length: ${fmtTime(selLen)}  View: ${fmtTime(total)}`
+}
+
+function refreshList() {
+  trackList.innerHTML = tracks.map((t,i)=>`
+    <div style="padding:8px;margin-bottom:8px;background:${i===selectedTrack?'#29476f':'#182231'};cursor:pointer;border:1px solid ${i===selectedTrack?'#6aa7ff':'#34465d'};border-radius:4px" data-i="${i}">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b>${i+1}. ${t.name}</b><span style="font-size:11px;color:#9fb0c7">${t.clips.length} clip(s)</span></div>
+      <div style="margin-top:6px;font-size:11px;color:#c7d6ea">Vol <input data-act="gain" data-i="${i}" type="range" min="0" max="1.5" step="0.01" value="${t.gain}" style="width:120px;vertical-align:middle"> <span>${t.gain.toFixed(2)}</span></div>
+      <div style="margin-top:4px;font-size:11px;color:#c7d6ea">Pan <input data-act="pan" data-i="${i}" type="range" min="-1" max="1" step="0.01" value="${t.pan}" style="width:120px;vertical-align:middle"> <span>${t.pan.toFixed(2)}</span></div>
+      <div style="margin-top:6px;display:flex;gap:6px;align-items:center">
+        <button data-act="mute" data-i="${i}" style="background:${t.mute?'#7a3a3a':'#2f3d52'}">${t.mute?'Muted':'Mute'}</button>
+        <button data-act="solo" data-i="${i}" style="background:${t.solo?'#7a6a2a':'#2f3d52'}">${t.solo?'Solo':'Solo'}</button>
+        <div style="flex:1;height:8px;background:#0c1118;border:1px solid #445;position:relative"><div style="height:100%;width:${Math.min(100,Math.round(t.gain*66))}%;background:linear-gradient(90deg,#2ecc71,#f1c40f,#e74c3c)"></div></div>
+      </div>
+    </div>`).join('')
+  trackList.querySelectorAll('[data-i]').forEach(el => {
+    (el as HTMLElement).addEventListener('click', (ev) => {
+      const target = ev.target as HTMLElement
+      const i = Number((el as HTMLElement).dataset.i)
+      const act = target.dataset.act
+      if (act==='mute') { tracks[i].mute=!tracks[i].mute; refreshList(); draw(); return }
+      if (act==='solo') { tracks[i].solo=!tracks[i].solo; refreshList(); draw(); return }
+      selectedTrack = i; refreshList(); draw();
+    })
+  })
+  trackList.querySelectorAll('input[data-act="gain"]').forEach(inp=>{ inp.addEventListener('input', (e)=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].gain=parseFloat((inp as HTMLInputElement).value); const span=(inp as HTMLElement).nextElementSibling as HTMLElement|null; if(span) span.textContent=tracks[i].gain.toFixed(2); }); inp.addEventListener('click',(e)=>e.stopPropagation()); })
+  trackList.querySelectorAll('input[data-act="pan"]').forEach(inp=>{ inp.addEventListener('input', (e)=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); const span=(inp as HTMLElement).nextElementSibling as HTMLElement|null; if(span) span.textContent=tracks[i].pan.toFixed(2); }); inp.addEventListener('click',(e)=>e.stopPropagation()); })
+}
+
+async function importFile(file: File) {
+  const ac = ensureCtx()
+  const arr = await file.arrayBuffer()
+  const buffer = await ac.decodeAudioData(arr.slice(0))
+  const t = tracks[selectedTrack] || tracks[0]
+  const start = t.clips.reduce((m,c)=>Math.max(m,c.start+c.buffer.duration),0)
+  t.clips.push({ name: file.name, buffer, start })
+  refreshList(); draw()
+  statusEl.textContent = `Imported ${file.name} to ${t.name} (${fmtTime(buffer.duration)})`
+}
+
+function stop() {
+  if (source) { try { source.onended = null; source.stop() } catch {} source.disconnect(); source = null }
+  if (workletNode) workletNode.port.postMessage({ type: 'stop' })
+  playing = false
+}
+
+function ensureAnalyser(){
+  const ac=ensureCtx();
+  if(!analyser){ analyser=ac.createAnalyser(); analyser.fftSize=256; analyser.smoothingTimeConstant=0.6; analyser.connect(ac.destination); }
+  return analyser;
+}
+function startMeter(){
+  if(meterTimer) return;
+  const ml=document.getElementById('meterL') as HTMLElement|null;
+  const mr=document.getElementById('meterR') as HTMLElement|null;
+  const data=new Uint8Array(256);
+  const tickMeter=()=>{
+    if(!analyser || !playing){ if(ml) ml.style.width='0%'; if(mr) mr.style.width='0%'; meterTimer=null; return; }
+    analyser.getByteTimeDomainData(data);
+    let sum=0; for(let i=0;i<data.length;i++){ const v=(data[i]-128)/128; sum+=v*v; }
+    const rms=Math.sqrt(sum/data.length);
+    const pct=Math.min(100, Math.round(rms*200));
+    if(ml) ml.style.width=pct+'%';
+    if(mr) mr.style.width=Math.max(0,pct-3)+'%';
+    meterTimer=window.requestAnimationFrame(tickMeter);
+  };
+  meterTimer=window.requestAnimationFrame(tickMeter);
+}
+
+async function play() {
+  const ac = ensureCtx(); if (ac.state==='suspended') await ac.resume()
+  stop()
+  const an = ensureAnalyser()
+  const node = await ensureWorklet()
+  if (node) {
+    try { node.disconnect(); } catch {}
+    node.connect(an)
+    const mix = await loadMixToWorklet()
+    if (!mix) { statusEl.textContent = 'Nothing to play.'; return }
+    const sr = mix.sampleRate
+    node.port.postMessage({ type: 'play', pos: Math.floor(pausedAt * sr) })
+    playing = true
+    statusEl.textContent = 'Playing mix (AudioWorklet)'
+    startMeter()
+    return
+  }
+  const mix = renderMixdown()
+  source = ac.createBufferSource(); source.buffer = mix; source.loop = loopChk.checked; source.connect(an)
+  startAt = ac.currentTime - pausedAt; source.onended = ()=>{ if(playing){playing=false; pausedAt=0;} }
+  source.start(0, Math.min(pausedAt, mix.duration)); playing=true; statusEl.textContent='Playing mix'
+  startMeter()
+}
+
+function tick() { if (playing && !useWorklet && audioCtx) { pausedAt = audioCtx.currentTime - startAt } timeEl.textContent = fmtTime(pausedAt); draw(); requestAnimationFrame(tick) }
+
+async function loadWasm() {
+  try {
+    // @ts-ignore
+    const m = await import('./wasm-pkg/fun_wasm.js')
+    await m.default(); wasm = m
+    statusEl.textContent = 'Ready. WASM DSP loaded (peaks/gain/normalize/fade/mix).'
+  } catch { statusEl.textContent = 'Ready. JS fallback active (WASM pkg not found).'; }
+}
+
+document.getElementById('importBtn')!.addEventListener('click', () => fileInput.click())
+fileInput.addEventListener('change', async () => { const f = fileInput.files?.[0]; if (f) await importFile(f); fileInput.value='' })
+const projectInput = document.getElementById('projectInput') as HTMLInputElement
+projectInput.addEventListener('change', async ()=>{ const f=projectInput.files?.[0]; if(f) await loadProject(f); projectInput.value='' })
+const pluginInput = document.getElementById('pluginInput') as HTMLInputElement
+pluginInput.addEventListener('change', async ()=>{ if(pluginInput.files?.length) await loadPluginPackage(pluginInput.files); pluginInput.value='' })
+;['playBtn','playBtn2'].forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener('click', ()=>{ void play() }) })
+;['stopBtn','stopBtn2'].forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener('click', ()=>{ pausedAt=0; stop(); timeEl.textContent=fmtTime(0); statusEl.textContent='Stopped.'; draw() }) })
+document.getElementById('pauseBtn')!.addEventListener('click', ()=>{ if(!playing) return; if(useWorklet && workletNode){ workletNode.port.postMessage({type:'pause'}); playing=false; statusEl.textContent=`Paused at ${fmtTime(pausedAt)}`; return } if(audioCtx) pausedAt=Math.max(0,audioCtx.currentTime-startAt); stop(); statusEl.textContent=`Paused at ${fmtTime(pausedAt)}` })
+document.getElementById('addTrackBtn')!.addEventListener('click', ()=>{ tracks.push({name:`Track ${tracks.length+1}`, clips:[], gain:1, pan:0, mute:false, solo:false}); selectedTrack=tracks.length-1; refreshList(); draw(); })
+document.getElementById('newBtn')!.addEventListener('click', ()=>{ tracks = [{name:'Track 1',clips:[],gain:1,pan:0,mute:false,solo:false},{name:'Track 2',clips:[],gain:1,pan:0,mute:false,solo:false}]; selectedTrack=0; pausedAt=0; markerStart=markerEnd=markerLoopEnd=null; stop(); refreshList(); draw(); updateMarkerReadout(); statusEl.textContent='New session.' })
+document.getElementById('trimBtn')!.addEventListener('click', ()=>{
+  if(markerStart==null||markerEnd==null){ statusEl.textContent='Set Start and End markers first.'; return }
+  const s=Math.min(markerStart,markerEnd), e=Math.max(markerStart,markerEnd)
+  for(const tr of tracks){ tr.clips = tr.clips.flatMap(c=>{ const cs=c.start, ce=c.start+c.buffer.duration; const os=Math.max(cs,s), oe=Math.min(ce,e); if(oe<=os) return []; const off=Math.floor((os-cs)*c.buffer.sampleRate); const len=Math.floor((oe-os)*c.buffer.sampleRate); const nb=ensureCtx().createBuffer(c.buffer.numberOfChannels,len,c.buffer.sampleRate); for(let ch=0;ch<c.buffer.numberOfChannels;ch++){ nb.getChannelData(ch).set(c.buffer.getChannelData(ch).slice(off,off+len)) } return [{name:c.name, buffer:nb, start:os-s}] }) }
+  pausedAt=0; markerStart=0; markerEnd=e-s; markerLoopEnd=null; stop(); refreshList(); draw(); updateMarkerReadout(); statusEl.textContent='Trimmed to selection.'
+})
+document.getElementById('rewBtn')!.addEventListener('click', ()=>{ pausedAt=0; stop(); draw(); statusEl.textContent='Rewound.' })
+async function syncWaveSurfer(){
+  const container = document.getElementById('waveSurfer') as HTMLDivElement
+  const canvasEl = document.getElementById('waveCanvas') as HTMLCanvasElement
+  if (viewMode !== 'edit') { container.style.display='none'; canvasEl.style.display='block'; return }
+  container.style.display='block'; canvasEl.style.display='none'
+  const clip = selectedClip()
+  if (!clip) { container.innerHTML = '<div style="padding:8px;color:#ccc">No clip selected</div>'; return }
+  if (!ws) {
+    container.innerHTML = ''
+    ws = WaveSurfer.create({ container, height: 220, waveColor: '#2cff6a', progressColor: '#7fd3ff', cursorColor: '#ff4b4b', grid: true } as any)
+  }
+  if (wsClipName !== clip.name + ':' + clip.buffer.length) {
+    // load from buffer by creating a blob url
+    const wav = audioBufferToWav(clip.buffer)
+    const url = URL.createObjectURL(new Blob([wav], {type:'audio/wav'}))
+    await ws.load(url)
+    wsClipName = clip.name + ':' + clip.buffer.length
+  }
+}
+const viewLabel = ()=>{ const el=document.getElementById('viewLabel'); if(el) el.textContent = viewMode==='multitrack' ? 'Multitrack View (WASM DSP)' : 'Edit View (waveform)'; void syncWaveSurfer() }
+document.getElementById('editViewBtn')!.addEventListener('click', ()=>{ viewMode='edit'; viewLabel(); draw() })
+document.getElementById('multiViewBtn')!.addEventListener('click', ()=>{ viewMode='multitrack'; viewLabel(); draw() })
+function canvasTime(e:MouseEvent){ const rect=canvas.getBoundingClientRect(); const x=e.clientX-rect.left; return Math.max(0, scrollSec + (x/zoomPxPerSec)) }
+let draggingSel=false
+let draggingClip: {track:number,index:number,offset:number,mode:'move'|'trimL'|'trimR',origStart:number,origBuf:AudioBuffer} | null = null
+let snapEnabled = true
+let masterGain = 1
+canvas.addEventListener('mousedown', (e)=>{
+  const rect=canvas.getBoundingClientRect(); const y=e.clientY-rect.top; const x=e.clientX-rect.left;
+  const rulerH=24; const laneH=Math.max(50, (canvas.height-rulerH)/Math.max(1,tracks.length));
+  const ti=Math.floor((y-rulerH)/laneH);
+  const pxPerSec=zoomPxPerSec;
+  // hit test clip
+  if(viewMode==='multitrack' && ti>=0 && ti<tracks.length){
+    const t=tracks[ti];
+    for(let i=t.clips.length-1;i>=0;i--){
+      const c=t.clips[i]; const cx=(c.start-scrollSec)*pxPerSec; const cw=Math.max(2,c.buffer.duration*pxPerSec); const cy=rulerH+ti*laneH+20; const ch=laneH-28;
+      if(x>=cx && x<=cx+cw && y>=cy && y<=cy+ch){
+        selectedTrack=ti; refreshList(); snapshot();
+        const edge=6;
+        if(x<=cx+edge) draggingClip={track:ti,index:i,offset:0,mode:'trimL',origStart:c.start,origBuf:c.buffer};
+        else if(x>=cx+cw-edge) draggingClip={track:ti,index:i,offset:0,mode:'trimR',origStart:c.start,origBuf:c.buffer};
+        else draggingClip={track:ti,index:i,offset:(scrollSec + x/pxPerSec)-c.start,mode:'move',origStart:c.start,origBuf:c.buffer};
+        draw(); return;
+      }
+    }
+  }
+  if(ti>=0&&ti<tracks.length){ selectedTrack=ti; refreshList(); }
+  draggingSel=true; markerStart=canvasTime(e); markerEnd=markerStart; updateMarkerReadout(); draw();
+})
+canvas.addEventListener('mousemove', (e)=>{
+  if(draggingClip){
+    const rect=canvas.getBoundingClientRect(); const x=e.clientX-rect.left; const pxPerSec=zoomPxPerSec; const t=tracks[draggingClip.track]; const c=t.clips[draggingClip.index];
+    if(!c) return;
+    let tsec = Math.max(0, scrollSec + x/pxPerSec);
+    if(snapEnabled) tsec = Math.round(tsec*10)/10;
+    if(draggingClip.mode==='move'){
+      c.start = Math.max(0, tsec - draggingClip.offset);
+    } else if(draggingClip.mode==='trimL'){
+      const origEnd = draggingClip.origStart + draggingClip.origBuf.duration;
+      const newStart = Math.min(tsec, origEnd-0.05);
+      const delta = newStart - draggingClip.origStart;
+      if(delta>=0 && delta < draggingClip.origBuf.duration-0.05){
+        c.buffer = sliceBuffer(draggingClip.origBuf, delta, draggingClip.origBuf.duration);
+        c.start = newStart;
+      }
+    } else if(draggingClip.mode==='trimR'){
+      const newEnd = Math.max(draggingClip.origStart+0.05, tsec);
+      const len = newEnd - draggingClip.origStart;
+      if(len>0.05 && len <= draggingClip.origBuf.duration){
+        c.buffer = sliceBuffer(draggingClip.origBuf, 0, len);
+        c.start = draggingClip.origStart;
+      }
+    }
+    draw(); return;
+  }
+  if(!draggingSel) return; markerEnd=canvasTime(e); updateMarkerReadout(); draw();
+})
+window.addEventListener('mouseup', ()=>{ if(draggingClip){ const mode=draggingClip.mode; draggingClip=null; statusEl.textContent = mode==='move'?'Moved clip.':(mode==='trimL'?'Trimmed clip start.':'Trimmed clip end.'); draw(); return; } if(draggingSel){ draggingSel=false; if(markerStart!=null&&markerEnd!=null&&Math.abs(markerEnd-markerStart)<0.01){ pausedAt=markerStart; markerEnd=null; } updateMarkerReadout(); draw(); } })
+loopChk.addEventListener('change', ()=>{ if(workletNode) workletNode.port.postMessage({type:'loop', value:loopChk.checked}) })
+function updateMarkerReadout(){ const fmt=(v:number|null)=>v==null?'-':fmtTime(v); const el=document.getElementById('markerReadout'); if(el) el.textContent = `Start ${fmt(markerStart)} | End ${fmt(markerEnd)} | LoopEnd ${fmt(markerLoopEnd)}` }
+document.getElementById('setStartBtn')!.addEventListener('click', ()=>{ markerStart = pausedAt; updateMarkerReadout(); draw() })
+document.getElementById('setEndBtn')!.addEventListener('click', ()=>{ markerEnd = pausedAt; updateMarkerReadout(); draw() })
+document.getElementById('setLoopEndBtn')!.addEventListener('click', ()=>{ markerLoopEnd = pausedAt; updateMarkerReadout(); draw() })
+let mediaRecorder: MediaRecorder | null = null
+let recordedChunks: Blob[] = []
+document.getElementById('recordBtn')!.addEventListener('click', async ()=>{
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop()
+    ;(document.getElementById('recordBtn') as HTMLButtonElement).textContent = 'Record'
+    statusEl.textContent = 'Stopping recording...'
+    return
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    recordedChunks = []
+    mediaRecorder = new MediaRecorder(stream)
+    mediaRecorder.ondataavailable = (e)=>{ if(e.data.size>0) recordedChunks.push(e.data) }
+    mediaRecorder.onstop = async ()=>{
+      const blob = new Blob(recordedChunks, { type: mediaRecorder?.mimeType || 'audio/webm' })
+      const arr = await blob.arrayBuffer()
+      const buf = await ensureCtx().decodeAudioData(arr.slice(0))
+      const t = tracks[selectedTrack] || tracks[0]
+      snapshot()
+      t.clips.push({name:'Recording', buffer: buf, start: pausedAt})
+      refreshList(); draw()
+      statusEl.textContent = `Recorded ${fmtTime(buf.duration)} to ${t.name}`
+      stream.getTracks().forEach(tr=>tr.stop())
+    }
+    mediaRecorder.start()
+    ;(document.getElementById('recordBtn') as HTMLButtonElement).textContent = 'Stop Rec'
+    statusEl.textContent = 'Recording from microphone...'
+  } catch (err:any) {
+    statusEl.textContent = `Mic recording failed: ${err?.message || err}`
+  }
+})
+
+function audioBufferToWav(buffer: AudioBuffer): ArrayBuffer {
+  const numCh = buffer.numberOfChannels
+  const sr = buffer.sampleRate
+  const len = buffer.length
+  const bytesPerSample = 2
+  const blockAlign = numCh * bytesPerSample
+  const dataSize = len * blockAlign
+  const ab = new ArrayBuffer(44 + dataSize)
+  const view = new DataView(ab)
+  const writeStr = (o:number,s:string)=>{ for(let i=0;i<s.length;i++) view.setUint8(o+i, s.charCodeAt(i)) }
+  writeStr(0,'RIFF'); view.setUint32(4, 36+dataSize, true); writeStr(8,'WAVE')
+  writeStr(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,numCh,true); view.setUint32(24,sr,true); view.setUint32(28,sr*blockAlign,true); view.setUint16(32,blockAlign,true); view.setUint16(34,16,true)
+  writeStr(36,'data'); view.setUint32(40,dataSize,true)
+  let off=44
+  for(let i=0;i<len;i++){
+    for(let ch=0;ch<numCh;ch++){
+      const s = Math.max(-1, Math.min(1, buffer.getChannelData(ch)[i] || 0))
+      view.setInt16(off, s < 0 ? s*0x8000 : s*0x7fff, true); off += 2
+    }
+  }
+  return ab
+}
+
+
+function selectedClip(){ const t=tracks[selectedTrack]; if(!t||t.clips.length===0) return null; return t.clips[t.clips.length-1] }
+function replaceSelectedClip(buf: AudioBuffer, name?: string){ const t=tracks[selectedTrack]; if(!t||t.clips.length===0) return; const old=t.clips[t.clips.length-1]; t.clips[t.clips.length-1] = {name:name||old.name, buffer:buf, start:old.start}; wsClipName=null; refreshList(); draw(); void syncWaveSurfer(); }
+function sliceBuffer(buf:AudioBuffer, startSec:number, endSec:number){ const sr=buf.sampleRate; const s=Math.max(0,Math.floor(startSec*sr)); const e=Math.min(buf.length,Math.floor(endSec*sr)); const len=Math.max(0,e-s); const out=ensureCtx().createBuffer(buf.numberOfChannels,len,sr); for(let ch=0;ch<buf.numberOfChannels;ch++){ out.getChannelData(ch).set(buf.getChannelData(ch).slice(s,e)); } return out; }
+function joinBuffers(a:AudioBuffer,b:AudioBuffer){ const sr=a.sampleRate; const ch=Math.max(a.numberOfChannels,b.numberOfChannels); const out=ensureCtx().createBuffer(ch,a.length+b.length,sr); for(let c=0;c<ch;c++){ const d=out.getChannelData(c); if(c<a.numberOfChannels) d.set(a.getChannelData(c),0); if(c<b.numberOfChannels) d.set(b.getChannelData(c),a.length); } return out; }
+function deleteSelection(){ snapshot();
+  const clip=selectedClip(); if(!clip||markerStart==null||markerEnd==null){ statusEl.textContent='Select clip and set Start/End.'; return }
+  const s=Math.max(0,Math.min(markerStart,markerEnd)), e=Math.min(clip.buffer.duration,Math.max(markerStart,markerEnd))
+  const left=sliceBuffer(clip.buffer,0,s); const right=sliceBuffer(clip.buffer,e,clip.buffer.duration); replaceSelectedClip(joinBuffers(left,right)); statusEl.textContent='Deleted selection.'
+}
+function copySelection(){ const clip=selectedClip(); if(!clip||markerStart==null||markerEnd==null){ statusEl.textContent='Select clip and set Start/End.'; return } const s=Math.min(markerStart,markerEnd), e=Math.max(markerStart,markerEnd); clipboard=sliceBuffer(clip.buffer,s,e); statusEl.textContent='Copied selection.' }
+function cutSelection(){ snapshot(); copySelection(); deleteSelection(); statusEl.textContent='Cut selection.' }
+function pasteAtPlayhead(){ snapshot(); const clip=selectedClip(); if(!clip||!clipboard){ statusEl.textContent='Nothing to paste.'; return } const p=Math.max(0,Math.min(pausedAt,clip.buffer.duration)); const left=sliceBuffer(clip.buffer,0,p); const right=sliceBuffer(clip.buffer,p,clip.buffer.duration); replaceSelectedClip(joinBuffers(joinBuffers(left,clipboard),right)); statusEl.textContent='Pasted at playhead.' }
+function insertSilence(){ snapshot(); const clip=selectedClip(); const dur = (markerStart!=null&&markerEnd!=null)?Math.abs(markerEnd-markerStart):1; const sr=clip?.buffer.sampleRate||ensureCtx().sampleRate; const ch=clip?.buffer.numberOfChannels||2; const silence=ensureCtx().createBuffer(ch,Math.max(1,Math.floor(dur*sr)),sr); if(!clip){ tracks[selectedTrack].clips.push({name:'Silence',buffer:silence,start:pausedAt}); refreshList(); draw(); statusEl.textContent='Inserted silence.'; return } const p=Math.max(0,Math.min(pausedAt,clip.buffer.duration)); replaceSelectedClip(joinBuffers(joinBuffers(sliceBuffer(clip.buffer,0,p),silence),sliceBuffer(clip.buffer,p,clip.buffer.duration)),'Silence+'); statusEl.textContent='Inserted silence.' }
+function applyWasmEffect(kind:'normalize'|'gain'|'reverse'|'fadein'|'fadeout'|'invert'){ snapshot(); const clip=selectedClip(); if(!clip){ statusEl.textContent='No clip selected.'; return } const sr=clip.buffer.sampleRate; const ch=clip.buffer.numberOfChannels; const len=clip.buffer.length; const out=ensureCtx().createBuffer(ch,len,sr); for(let c=0;c<ch;c++){ const data=clip.buffer.getChannelData(c).slice(); if(wasm && kind==='normalize') wasm.normalize(data);
+  else if(wasm && kind==='gain') wasm.apply_gain(data, -3.0);
+  else if(wasm && kind==='fadein') wasm.fade_in(data, Math.min(data.length, Math.floor(sr*0.5)));
+  else if(wasm && kind==='fadeout') wasm.fade_out(data, Math.min(data.length, Math.floor(sr*0.5)));
+  else if(kind==='normalize'){ let peak=0; for(let i=0;i<data.length;i++) peak=Math.max(peak,Math.abs(data[i])); const g=peak>0?1/peak:1; for(let i=0;i<data.length;i++) data[i]*=g }
+  else if(kind==='gain'){ for(let i=0;i<data.length;i++) data[i]*=0.707 }
+  else if(kind==='reverse'){ data.reverse() }
+  else if(kind==='fadein'){ const n=Math.min(data.length, Math.floor(sr*0.5)); for(let i=0;i<n;i++) data[i]*=i/n }
+  else if(kind==='fadeout'){ const n=Math.min(data.length, Math.floor(sr*0.5)); for(let i=0;i<n;i++){ const idx=data.length-n+i; data[idx]*=1-(i/n) } }
+  else if(kind==='invert'){ for(let i=0;i<data.length;i++) data[i]*=-1 }
+  out.getChannelData(c).set(data) } replaceSelectedClip(out, clip.name+` (${kind})`); statusEl.textContent=`Applied ${kind}.` }
+
+
+function crossfadeSelectedTrack(){
+  const t=tracks[selectedTrack]; if(!t || t.clips.length<2){ statusEl.textContent='Need 2 clips on selected track.'; return }
+  const a=t.clips[t.clips.length-2], b=t.clips[t.clips.length-1];
+  const aEnd=a.start+a.buffer.duration; const overlap=aEnd-b.start;
+  if(overlap<=0.01){ statusEl.textContent='Clips do not overlap. Move clips to overlap first.'; return }
+  snapshot();
+  const sr=a.buffer.sampleRate; const ch=Math.max(a.buffer.numberOfChannels,b.buffer.numberOfChannels);
+  const totalLen=Math.max(a.buffer.length, Math.floor((b.start-a.start)*sr)+b.buffer.length);
+  const out=ensureCtx().createBuffer(ch,totalLen,sr);
+  for(let c=0;c<ch;c++){
+    const o=out.getChannelData(c);
+    const ad=a.buffer.getChannelData(Math.min(c,a.buffer.numberOfChannels-1));
+    const bd=b.buffer.getChannelData(Math.min(c,b.buffer.numberOfChannels-1));
+    o.set(ad.subarray(0, Math.min(ad.length,o.length)));
+    const bOff=Math.floor((b.start-a.start)*sr);
+    const ovLen=Math.floor(overlap*sr);
+    for(let i=0;i<bd.length && bOff+i<o.length;i++){
+      const idx=bOff+i;
+      if(i<ovLen){ const x=i/Math.max(1,ovLen); o[idx]=o[idx]*(1-x) + bd[i]*x; }
+      else o[idx]=bd[i];
+    }
+  }
+  t.clips.splice(t.clips.length-2,2,{name:'Crossfade',buffer:out,start:a.start});
+  refreshList(); draw(); statusEl.textContent='Created crossfade.';
+}
+
+function pasteMixAtPlayhead(){
+  const clip = selectedClip(); if(!clip || !clipboard){ statusEl.textContent='Need selected clip and clipboard.'; return }
+  snapshot();
+  const sr=clip.buffer.sampleRate; const start = Math.max(0, Math.min(clip.buffer.duration, pausedAt));
+  const startS=Math.floor(start*sr); const clipLen=clip.buffer.length; const cbLen=clipboard.buffer.length;
+  const newLen=Math.max(clipLen, startS+cbLen);
+  const out=ensureCtx().createBuffer(Math.max(clip.buffer.numberOfChannels, clipboard.buffer.numberOfChannels), newLen, sr);
+  for(let ch=0; ch<out.numberOfChannels; ch++){
+    const o=out.getChannelData(ch);
+    const a=clip.buffer.getChannelData(Math.min(ch,clip.buffer.numberOfChannels-1));
+    o.set(a,0);
+    const b=clipboard.buffer.getChannelData(Math.min(ch,clipboard.buffer.numberOfChannels-1));
+    for(let i=0;i<cbLen;i++){ const idx=startS+i; if(idx<o.length) o[idx] = (o[idx]||0) + b[i]; }
+  }
+  replaceSelectedClip(out, clip.name+' (mix paste)'); statusEl.textContent='Mixed clipboard at playhead.';
+}
+
+function generateTone(){
+  const freq = Number(prompt('Tone frequency (Hz):', '440')||'440');
+  const dur = Number(prompt('Duration (seconds):', '2')||'2');
+  const amp = Number(prompt('Amplitude (0-1):', '0.5')||'0.5');
+  const sr = ensureCtx().sampleRate; const len=Math.max(1, Math.floor(dur*sr));
+  const buf=ensureCtx().createBuffer(1,len,sr); const d=buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i]=Math.sin(2*Math.PI*freq*i/sr)*amp;
+  const t=tracks[selectedTrack]||tracks[0]; snapshot(); t.clips.push({name:`Tone ${freq}Hz`, buffer:buf, start:pausedAt}); refreshList(); draw(); statusEl.textContent=`Generated tone ${freq}Hz.`;
+}
+
+function generateNoise(){
+  const dur = Number(prompt('Duration (seconds):', '2')||'2');
+  const amp = Number(prompt('Amplitude (0-1):', '0.25')||'0.25');
+  const kind = (prompt('Type: white / pink', 'white')||'white').toLowerCase();
+  const sr = ensureCtx().sampleRate; const len=Math.max(1, Math.floor(dur*sr));
+  const buf=ensureCtx().createBuffer(1,len,sr); const d=buf.getChannelData(0);
+  let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+  for(let i=0;i<len;i++){
+    const white=Math.random()*2-1;
+    if(kind==='pink'){
+      b0 = 0.99886*b0 + white*0.0555179; b1 = 0.99332*b1 + white*0.0750759; b2 = 0.96900*b2 + white*0.1538520; b3 = 0.86650*b3 + white*0.3104856; b4 = 0.55000*b4 + white*0.5329522; b5 = -0.7616*b5 - white*0.0168980;
+      d[i] = (b0+b1+b2+b3+b4+b5+b6 + white*0.5362) * 0.1 * amp; b6 = white*0.115926;
+    } else { d[i]=white*amp; }
+  }
+  const t=tracks[selectedTrack]||tracks[0]; snapshot(); t.clips.push({name:`Noise ${kind}`, buffer:buf, start:pausedAt}); refreshList(); draw(); statusEl.textContent=`Generated ${kind} noise.`;
+}
+
+function saveSelectionAsWav(){
+  const clip=selectedClip(); if(!clip||markerStart==null||markerEnd==null){ statusEl.textContent='Select clip and set Start/End.'; return }
+  const s=Math.min(markerStart,markerEnd), e=Math.max(markerStart,markerEnd);
+  const buf=sliceBuffer(clip.buffer,s,e);
+  const wav=audioBufferToWav(buf); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([wav],{type:'audio/wav'})); a.download='selection.wav'; a.click(); URL.revokeObjectURL(a.href);
+  statusEl.textContent='Exported selection WAV.';
+}
+
+async function saveProject(){
+  const data:any = { version:1, tracks: [] , selectedTrack, markerStart, markerEnd, markerLoopEnd }
+  for(const t of tracks){
+    const clips=[] as any[]
+    for(const c of t.clips){ const wav = audioBufferToWav(c.buffer); const b64 = btoa(String.fromCharCode(...new Uint8Array(wav))); clips.push({name:c.name,start:c.start,wavB64:b64}) }
+    data.tracks.push({name:t.name,gain:t.gain,pan:t.pan,mute:t.mute,solo:t.solo,clips})
+  }
+  const blob = new Blob([JSON.stringify(data)], {type:'application/json'})
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='project.funedit.json'; a.click(); URL.revokeObjectURL(a.href)
+  statusEl.textContent='Saved project .json'
+}
+async function loadProject(file:File){
+  const txt = await file.text(); const data = JSON.parse(txt)
+  const ac = ensureCtx(); const newTracks: Track[] = []
+  for(const t of data.tracks||[]){ const clips:Clip[]=[]; for(const c of t.clips||[]){ const bin = atob(c.wavB64); const bytes = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i); const buf = await ac.decodeAudioData(bytes.buffer.slice(0)); clips.push({name:c.name,start:c.start,buffer:buf}) } newTracks.push({name:t.name,gain:t.gain??1,pan:t.pan??0,mute:!!t.mute,solo:!!t.solo,clips}) }
+  tracks = newTracks.length?newTracks:[{name:'Track 1',clips:[],gain:1,pan:0,mute:false,solo:false}]
+  selectedTrack=data.selectedTrack||0; markerStart=data.markerStart??null; markerEnd=data.markerEnd??null; markerLoopEnd=data.markerLoopEnd??null
+  refreshList(); draw(); updateMarkerReadout(); statusEl.textContent='Loaded project.'
+}
+
+document.getElementById('exportBtn')!.addEventListener('click', ()=>{
+  const mix = renderMixdown()
+  const wav = audioBufferToWav(mix)
+  const blob = new Blob([wav], {type:'audio/wav'})
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = 'mixdown.wav'
+  a.click()
+  URL.revokeObjectURL(a.href)
+  statusEl.textContent = 'Exported mixdown.wav'
+})
+updateMarkerReadout()
+const loadedPlugins: BuiltInEffect[] = [...builtInEffects]
+const loadedWasmPlugins: {manifest:PluginManifest, presets:Preset[], instance:WebAssembly.WebAssemblyInstantiatedSource|null, iconUrl?:string}[] = []
+function effectCategories(){
+  const cats = new Map<string,BuiltInEffect[]>();
+  for(const e of loadedPlugins){ const k=e.manifest.category||'Other'; if(!cats.has(k)) cats.set(k,[]); cats.get(k)!.push(e) }
+  return cats
+}
+const menus: Record<string,string[]> = {
+  file: ['New Session','Open/Import','Save/Export WAV','Save Selection as WAV','Save Project (.json)','Load Project (.json)','Load Plugin Package (.json+.wasm+.png+.presets)'],
+  edit: ['Undo','Redo','Cut','Copy','Paste','Paste Mix','Delete Selection','Trim to Selection','Insert Silence','Mixdown to New Track','Crossfade Overlap (last 2 clips)','Set Start','Set End','Set Loop End'],
+  view: ['Edit View','Multitrack View','Zoom In','Zoom Out','Zoom to Fit','Go to Start','Go to End','Select All'],
+  effects: ['__EFFECTS__'],
+  generate: ['Silence','Tone...','Noise...','DTMF (next)'],
+  favorites: ['(favorites next)'],
+  options: ['Audio device settings (next)','WASM DSP enabled when loaded','Toggle Snap to Grid'],
+  window: ['Tracks panel'],
+  help: ['About Fun Edit Pro','Runs on GitHub Pages / Electron','Plugin standard: .wasm .json .png .presets.json']
+}
+const menuDropdown = document.getElementById('menuDropdown') as HTMLDivElement
+let openMenu: string | null = null
+function getEffectById(id:string){ return loadedPlugins.find(e=>e.manifest.id===id) }
+function applyEffect(effect: BuiltInEffect, params: Record<string,any>){
+  snapshot(); const clip=selectedClip(); if(!clip){ statusEl.textContent='No clip selected.'; return }
+  const sr=clip.buffer.sampleRate; const ch=clip.buffer.numberOfChannels; const len=clip.buffer.length;
+  const out=ensureCtx().createBuffer(ch,len,sr);
+  const channels: Float32Array[] = [];
+  for(let c=0;c<ch;c++){ channels.push(clip.buffer.getChannelData(c).slice()) }
+  const s0 = (markerStart!=null&&markerEnd!=null) ? Math.max(0, Math.min(markerStart,markerEnd)) : 0;
+  const s1 = (markerStart!=null&&markerEnd!=null) ? Math.min(clip.buffer.duration, Math.max(markerStart,markerEnd)) : clip.buffer.duration;
+  const i0 = Math.floor(s0*sr); const i1 = Math.max(i0+1, Math.floor(s1*sr));
+  const sub = channels.map(d=>d.slice(i0,i1));
+  effect.process(sub, params, {sampleRate:sr, channels:ch});
+  for(let c=0;c<ch;c++){ const d=channels[c]; d.set(sub[c], i0); out.getChannelData(c).set(d) }
+  replaceSelectedClip(out, clip.name+` (${effect.manifest.name})`);
+  statusEl.textContent=`Applied ${effect.manifest.name}.`
+}
+function showEffectDialog(effect: BuiltInEffect){
+  const modal=document.getElementById('fxModal') as HTMLDivElement;
+  const title=document.getElementById('fxTitle') as HTMLDivElement;
+  const paramsDiv=document.getElementById('fxParams') as HTMLDivElement;
+  const presetSel=document.getElementById('fxPreset') as HTMLSelectElement;
+  const icon = (loadedWasmPlugins.find(p=>p.manifest.id===effect.manifest.id)?.iconUrl) || (effect.manifest.icon ? ((import.meta as any).env?.BASE_URL||'/') + 'plugins/' + effect.manifest.icon : '');
+  title.innerHTML = `${icon?`<img src="${icon}" style="width:20px;height:20px;vertical-align:middle;margin-right:6px;border:1px solid #555"/>`:''}${effect.manifest.name} <span style="color:#9fb0c7;font-weight:normal">(${effect.manifest.category})</span>`;
+  presetSel.innerHTML = `<option value="">-- Preset --</option>` + effect.presets.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('');
+  function render(values?:Record<string,any>){
+    paramsDiv.innerHTML = effect.manifest.params.map(p=>{
+      const v = values?.[p.id] ?? p.default;
+      if(p.type==='bool') return `<label style="display:block;margin:6px 0"><input type="checkbox" data-param="${p.id}" ${v?'checked':''}/> ${p.name}</label>`;
+      return `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="min-width:150px">${p.name}</span><input data-param="${p.id}" type="range" min="${p.min??0}" max="${p.max??1}" step="${p.type==='int'?1:((Number(p.max??1)-Number(p.min??0))/200).toFixed(4)}" value="${v}" style="flex:1"/><span data-val="${p.id}" style="min-width:80px">${v}${p.unit? ' '+p.unit:''}</span></label>`;
+    }).join('') || '<div style="color:#aaa">No parameters.</div>';
+    paramsDiv.querySelectorAll('input[data-param]').forEach(inp=>{
+      inp.addEventListener('input', ()=>{ const id=(inp as HTMLInputElement).dataset.param!; const valEl=paramsDiv.querySelector(`[data-val="${id}"]`) as HTMLElement|null; if(valEl){ const pdef=effect.manifest.params.find(x=>x.id===id); valEl.textContent=(inp as HTMLInputElement).value + (pdef?.unit? ' '+pdef.unit:'') } })
+    })
+  }
+  render();
+  presetSel.onchange = ()=>{ const i=presetSel.value; if(i!=='') render(effect.presets[Number(i)].values) };
+  (document.getElementById('fxApplyPreset') as HTMLButtonElement).onclick = ()=>{ const i=presetSel.value; if(i!=='') render(effect.presets[Number(i)].values) };
+  function collect(){ const out:Record<string,any>={}; for(const p of effect.manifest.params){ const el=paramsDiv.querySelector(`[data-param="${p.id}"]`) as HTMLInputElement|null; if(!el) continue; if(p.type==='bool') out[p.id]=el.checked; else if(p.type==='int') out[p.id]=parseInt(el.value,10); else out[p.id]=parseFloat(el.value); } return out }
+  modal.style.display='flex';
+  const close=()=>{ modal.style.display='none'; };
+  (document.getElementById('fxCancel') as HTMLButtonElement).onclick = close;
+  (document.getElementById('fxOk') as HTMLButtonElement).onclick = ()=>{ applyEffect(effect, collect()); close(); };
+  (document.getElementById('fxPreview') as HTMLButtonElement).onclick = ()=>{ applyEffect(effect, collect()); };
+}
+
+async function loadPluginPackage(files: FileList){
+  const byName = new Map<string, File>();
+  for(const f of Array.from(files)) byName.set(f.name.toLowerCase(), f);
+  const jsonFile = Array.from(files).find(f=>f.name.toLowerCase().endsWith('.json') && !f.name.toLowerCase().includes('presets'));
+  if(!jsonFile){ statusEl.textContent='Plugin package needs a manifest .json file.'; return }
+  const manifest = JSON.parse(await jsonFile.text()) as PluginManifest;
+  let presets: Preset[] = [];
+  const presetsFile = Array.from(files).find(f=>f.name.toLowerCase().includes('presets') && f.name.toLowerCase().endsWith('.json')) || (manifest.presets ? byName.get(manifest.presets.toLowerCase()) : undefined);
+  if(presetsFile){ try { const pjson = JSON.parse(await presetsFile.text()); presets = pjson.presets || []; } catch {} }
+  let iconUrl: string|undefined;
+  const iconFile = Array.from(files).find(f=>f.name.toLowerCase().endsWith('.png')) || (manifest.icon ? byName.get(manifest.icon.toLowerCase()) : undefined);
+  if(iconFile) iconUrl = URL.createObjectURL(iconFile);
+  let instance: WebAssembly.WebAssemblyInstantiatedSource | null = null;
+  const wasmFile = Array.from(files).find(f=>f.name.toLowerCase().endsWith('.wasm')) || (manifest.wasm ? byName.get(manifest.wasm.toLowerCase()) : undefined);
+  if(wasmFile){
+    try { const bytes = await wasmFile.arrayBuffer(); instance = await WebAssembly.instantiate(bytes, {} as any); } catch(e:any){ statusEl.textContent = `WASM plugin loaded manifest but failed to instantiate: ${e?.message||e}`; }
+  }
+  const effect: BuiltInEffect = {
+    manifest,
+    presets: presets.length?presets:[{name:'Default',values:{}}],
+    process: (channels, params, ctx) => {
+      const exp:any = instance?.instance?.exports as any;
+      if(exp && exp.memory && (typeof exp.process === 'function' || typeof exp.process_gain === 'function')){
+        for(const d of channels){
+          const len=d.length; const ptr = exp.alloc ? exp.alloc(len) : 0;
+          if(ptr && exp.memory){
+            const mem=new Float32Array(exp.memory.buffer, ptr, len); mem.set(d);
+            if(typeof exp.process_gain === 'function') exp.process_gain(ptr, len, ctx.sampleRate, 1, Number(params.gainDb ?? 0));
+            else exp.process(ptr, len, ctx.sampleRate, 1);
+            d.set(mem);
+            if(exp.free) exp.free(ptr,len);
+          }
+        }
+        return;
+      }
+      const g = Math.pow(10, Number(params.gainDb ?? 0)/20);
+      for(const d of channels) for(let i=0;i<d.length;i++) d[i]*=g;
+    }
+  };
+  loadedPlugins.push(effect);
+  loadedWasmPlugins.push({manifest,presets,instance,iconUrl});
+  statusEl.textContent = `Loaded plugin: ${manifest.name} (${manifest.id})`;
+}
+
+function renderEffectsMenu(){
+  const cats = effectCategories();
+  let html = '';
+  for(const [cat, items] of cats){
+    html += `<div style=\"margin:6px 0 2px 0;font-weight:bold;color:#9fd6ff\">${cat}</div>`;
+    html += items.map(e=>`<span data-effect=\"${e.manifest.id}\" style=\"display:inline-block;margin:2px 10px 2px 0;cursor:pointer;text-decoration:underline\">${e.manifest.name}</span>`).join('');
+  }
+  html += `<div style=\"margin-top:8px;color:#aaa\">Loaded WASM plugins: ${loadedWasmPlugins.length} | Plugin format: .wasm+.json+.png+.presets.json</div>`;
+  return html;
+}
+
+document.querySelectorAll('.menu-item').forEach(el=>{
+  el.addEventListener('click', ()=>{
+    const name = (el as HTMLElement).dataset.menu || ''
+    if(openMenu===name){ openMenu=null; menuDropdown.style.display='none'; return }
+    openMenu=name
+    menuDropdown.style.display='block'
+    if(name==='effects'){
+      menuDropdown.innerHTML = renderEffectsMenu();
+      menuDropdown.querySelectorAll('[data-effect]').forEach(s=>{
+        s.addEventListener('click', ()=>{ const id=(s as HTMLElement).dataset.effect!; const fx=getEffectById(id); if(fx) showEffectDialog(fx); openMenu=null; menuDropdown.style.display='none'; })
+      })
+      return;
+    }
+    menuDropdown.innerHTML = (menus[name]||[]).map(i=>`<span style=\"margin-right:14px;cursor:pointer;text-decoration:underline\">${i}</span>`).join(' ')
+    menuDropdown.querySelectorAll('span').forEach(s=>{
+      s.addEventListener('click', ()=>{
+        const txt=s.textContent||''
+        if(txt.includes('New Session')) (document.getElementById('newBtn') as HTMLButtonElement).click()
+        if(txt.includes('Open/Import')) (document.getElementById('importBtn') as HTMLButtonElement).click()
+        if(txt.includes('Save Selection as WAV')) saveSelectionAsWav()
+        else if(txt.includes('Save/Export')) (document.getElementById('exportBtn') as HTMLButtonElement).click()
+        if(txt.includes('Save Project')) { void saveProject() }
+        if(txt.includes('Load Project')) { (document.getElementById('projectInput') as HTMLInputElement).click() }
+        if(txt.includes('Load Plugin Package')) { (document.getElementById('pluginInput') as HTMLInputElement).click() }
+        if(txt==='Cut') cutSelection()
+        if(txt==='Undo') undo()
+        if(txt==='Redo') redo()
+        if(txt==='Copy') copySelection()
+        if(txt==='Paste') pasteAtPlayhead()
+        if(txt==='Paste Mix') pasteMixAtPlayhead()
+        if(txt==='Tone...') generateTone()
+        if(txt==='Noise...') generateNoise()
+        if(txt==='Mixdown to New Track'){ const mix=renderMixdown(); tracks.push({name:`Mixdown ${tracks.length+1}`, clips:[{name:'Mixdown',buffer:mix,start:0}], gain:1, pan:0, mute:false, solo:false}); selectedTrack=tracks.length-1; refreshList(); draw(); statusEl.textContent='Rendered mixdown to new track.' }
+        if(txt.includes('Crossfade Overlap')) crossfadeSelectedTrack()
+        if(txt==='Delete Selection') deleteSelection()
+        if(txt==='Insert Silence' || txt==='Silence') insertSilence()
+        if(txt.includes('Trim to Selection')) (document.getElementById('trimBtn') as HTMLButtonElement).click()
+        if(txt==='Edit View') (document.getElementById('editViewBtn') as HTMLButtonElement).click()
+        if(txt==='Multitrack View') (document.getElementById('multiViewBtn') as HTMLButtonElement).click()
+        if(txt==='Set Start') (document.getElementById('setStartBtn') as HTMLButtonElement).click()
+        if(txt==='Set End') (document.getElementById('setEndBtn') as HTMLButtonElement).click()
+        if(txt==='Set Loop End') (document.getElementById('setLoopEndBtn') as HTMLButtonElement).click()
+        if(txt==='Zoom In'){ zoomPxPerSec=Math.min(400, zoomPxPerSec*1.25); draw(); statusEl.textContent=`Zoom ${zoomPxPerSec.toFixed(0)} px/s`; }
+        if(txt==='Zoom Out'){ zoomPxPerSec=Math.max(10, zoomPxPerSec/1.25); draw(); statusEl.textContent=`Zoom ${zoomPxPerSec.toFixed(0)} px/s`; }
+        if(txt==='Zoom to Fit'){ let total=5; for(const t of tracks) for(const c of t.clips) total=Math.max(total,c.start+c.buffer.duration); zoomPxPerSec=Math.max(10, (canvas.width-20)/Math.max(1,total)); scrollSec=0; draw(); statusEl.textContent='Zoom to fit'; }
+        if(txt==='Go to Start'){ pausedAt=0; scrollSec=0; draw(); }
+        if(txt==='Go to End'){ let total=0; for(const t of tracks) for(const c of t.clips) total=Math.max(total,c.start+c.buffer.duration); pausedAt=total; draw(); }
+        if(txt==='Select All'){ const clip=selectedClip(); if(clip){ markerStart=0; markerEnd=clip.buffer.duration; updateMarkerReadout(); draw(); statusEl.textContent='Selected all (clip).'; } }
+        if(txt.includes('About')) statusEl.textContent='Fun Edit Pro - web/WASM/Electron re-creation inspired by Cool Edit Pro (clean-room).'
+        if(txt.includes('Plugin standard')) statusEl.textContent='Plugin package: plugin.json + plugin.wasm + icon.png + plugin.presets.json (fun-dsp-v1 ABI).'
+        if(txt==='Toggle Snap to Grid'){ snapEnabled=!snapEnabled; statusEl.textContent = `Snap to grid ${snapEnabled?'on':'off'}.`; }
+        if(txt.includes('GitHub Pages')) statusEl.textContent='Runs on GitHub Pages and in Electron. WASM DSP backend.'
+        openMenu=null; menuDropdown.style.display='none'
+      })
+    })
+  })
+})
+
+const ctxMenu = document.getElementById('ctxMenu') as HTMLDivElement
+function hideCtxMenu(){ ctxMenu.style.display='none' }
+function showCtxMenu(x:number,y:number,time:number){
+  const items: [string, ()=>void][] = [
+    ['Set Start Marker', ()=>{ markerStart=time; updateMarkerReadout(); draw() }],
+    ['Set End Marker', ()=>{ markerEnd=time; updateMarkerReadout(); draw() }],
+    ['Set Loop End Marker', ()=>{ markerLoopEnd=time; updateMarkerReadout(); draw() }],
+    ['Set Bookmark Start', ()=>{ pendingBookmarkStart=time; statusEl.textContent=`Bookmark start set at ${fmtTime(time)}` }],
+    ['Set Bookmark End', ()=>{ const s=pendingBookmarkStart ?? markerStart ?? time; const e=time; bookmarks.push({name:`Bookmark ${bookmarks.length+1}`, start:Math.min(s,e), end:Math.max(s,e)}); pendingBookmarkStart=null; statusEl.textContent=`Added bookmark (${bookmarks.length}).`; renderBookmarks(); draw() }],
+    ['Add Bookmark (Start-End)', ()=>{ if(markerStart!=null&&markerEnd!=null){ bookmarks.push({name:`Bookmark ${bookmarks.length+1}`, start:Math.min(markerStart,markerEnd), end:Math.max(markerStart,markerEnd)}); statusEl.textContent=`Added bookmark (${bookmarks.length}).`; renderBookmarks(); draw() } else { statusEl.textContent='Set Start and End first.' } }],
+    ['---', ()=>{}],
+    ['Cut Selection', ()=>cutSelection()],
+    ['Copy Selection', ()=>copySelection()],
+    ['Paste at Playhead', ()=>pasteAtPlayhead()],
+    ['Paste Mix at Playhead', ()=>pasteMixAtPlayhead()],
+    ['Delete Selection', ()=>deleteSelection()],
+    ['Insert Silence', ()=>insertSilence()],
+    ['Split at Playhead', ()=>{ const clip=selectedClip(); if(!clip) return; snapshot(); const p=pausedAt; if(p<=0.01||p>=clip.buffer.duration-0.01){ statusEl.textContent='Playhead must be inside clip.'; return } const left=sliceBuffer(clip.buffer,0,p); const right=sliceBuffer(clip.buffer,p,clip.buffer.duration); const tr=tracks[selectedTrack]; tr.clips.pop(); tr.clips.push({name:clip.name+' (1)',buffer:left,start:clip.start}); tr.clips.push({name:clip.name+' (2)',buffer:right,start:clip.start+p}); refreshList(); draw(); statusEl.textContent='Split clip.' }],
+    ['Duplicate Clip', ()=>{ const clip=selectedClip(); if(!clip) return; snapshot(); const tr=tracks[selectedTrack]; const copyBuf=sliceBuffer(clip.buffer,0,clip.buffer.duration); tr.clips.push({name:clip.name+' (copy)', buffer:copyBuf, start:clip.start+clip.buffer.duration+0.1}); refreshList(); draw(); statusEl.textContent='Duplicated clip.' }],
+  ]
+  ctxMenu.innerHTML = items.map((it,i)=> it[0]==='---' ? `<div style="height:1px;background:#555;margin:4px 0"></div>` : `<div data-i="${i}" style="padding:6px 10px;cursor:pointer;border-bottom:1px solid #333">${it[0]}</div>`).join('')
+  ctxMenu.style.left = x+'px'; ctxMenu.style.top = y+'px'; ctxMenu.style.display='block'
+  ctxMenu.querySelectorAll('[data-i]').forEach(el=>el.addEventListener('click', ()=>{ const i=Number((el as HTMLElement).dataset.i); items[i][1](); hideCtxMenu() }))
+}
+canvas.addEventListener('contextmenu', (e)=>{ e.preventDefault(); const t=canvasTime(e); pausedAt=t; showCtxMenu(e.clientX,e.clientY,t) })
+window.addEventListener('click', (e)=>{ if(!(e.target as HTMLElement).closest('#ctxMenu')) hideCtxMenu(); if(!(e.target as HTMLElement).closest('.menu-item') && !(e.target as HTMLElement).closest('#menuDropdown')) { openMenu=null; menuDropdown.style.display='none' } })
+canvas.addEventListener('wheel', (e)=>{ e.preventDefault(); if(e.ctrlKey){ zoomPxPerSec = Math.max(10, Math.min(500, zoomPxPerSec * (e.deltaY<0?1.1:0.9))); } else { scrollSec = Math.max(0, scrollSec + (e.deltaY/zoomPxPerSec)*20); } draw(); }, {passive:false})
+window.addEventListener('keydown', (e)=>{
+  const tag=(e.target as HTMLElement)?.tagName?.toLowerCase(); if(tag==='input' || tag==='textarea' || tag==='select') return;
+  if(e.code==='Space'){ e.preventDefault(); if(playing){ if(useWorklet && workletNode){ workletNode.port.postMessage({type:'pause'}); playing=false; statusEl.textContent=`Paused at ${fmtTime(pausedAt)}`; } else { if(audioCtx) pausedAt=Math.max(0,audioCtx.currentTime-startAt); stop(); statusEl.textContent=`Paused at ${fmtTime(pausedAt)}` } } else { void play() } }
+  if(e.ctrlKey && e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); }
+  if(e.ctrlKey && (e.key.toLowerCase()==='y' || (e.shiftKey && e.key.toLowerCase()==='z'))){ e.preventDefault(); redo(); }
+  if(e.key==='Delete'){ e.preventDefault(); deleteSelection(); }
+})
+window.addEventListener('resize', draw)
+async function loadBuiltinPluginManifests(){
+  try {
+    const base = (import.meta as any).env?.BASE_URL || '/';
+    const res = await fetch(base + 'plugins/index.json');
+    if(!res.ok) return;
+    const idx = await res.json();
+    for(const name of (idx.plugins||[])){
+      try {
+        const r = await fetch(base + 'plugins/' + name);
+        if(!r.ok) continue;
+        const manifest = await r.json();
+        let presets: Preset[] = [];
+        if(manifest.presets){
+          try { const pr = await fetch(base + 'plugins/' + manifest.presets); if(pr.ok){ const pj=await pr.json(); presets=pj.presets||[]; } } catch {}
+        }
+        let instance: WebAssembly.WebAssemblyInstantiatedSource | null = null;
+        if(manifest.wasm){
+          try { const wr = await fetch(base + 'plugins/' + manifest.wasm); if(wr.ok){ const bytes=await wr.arrayBuffer(); instance = await WebAssembly.instantiate(bytes, {} as any); } } catch {}
+        }
+        if(!loadedPlugins.find(p=>p.manifest.id===manifest.id)){
+          loadedPlugins.push({ manifest, presets: presets.length?presets:[{name:'Default',values:{}}], process: (channels, params, ctx)=>{
+            const exp:any = instance?.instance?.exports as any;
+            if(exp && exp.memory && (typeof exp.process === 'function' || typeof exp.process_gain === 'function')){
+              for(const d of channels){ const len=d.length; const ptr = exp.alloc ? exp.alloc(len) : 0; if(ptr && exp.memory){ const mem=new Float32Array(exp.memory.buffer, ptr, len); mem.set(d); if(typeof exp.process_gain==='function') exp.process_gain(ptr,len,ctx.sampleRate,1,Number(params.gainDb??0)); else exp.process(ptr,len,ctx.sampleRate,1); d.set(mem); if(exp.free) exp.free(ptr,len); } }
+              return;
+            }
+            const g=Math.pow(10, Number(params.gainDb??0)/20); for(const d of channels) for(let i=0;i<d.length;i++) d[i]*=g;
+          }});
+        }
+      } catch {}
+    }
+  } catch {}
+}
+const masterKnob=document.getElementById('masterKnob') as any
+if(masterKnob){ const onMaster=(e:any)=>{ masterGain = (Number(e?.detail?.value ?? masterKnob.value ?? 100))/100; statusEl.textContent = `Master ${Math.round(masterGain*100)}%`; }; masterKnob.addEventListener('input', onMaster); masterKnob.addEventListener('change', onMaster); }
+draw(); refreshList(); tick(); loadWasm(); void loadBuiltinPluginManifests(); renderBookmarks()

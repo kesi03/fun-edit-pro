@@ -1,0 +1,39 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/fun-core",
+  "crates/fun-audio",
+  "crates/fun-dsp",
+  "crates/fun-plugins",
+  "crates/fun-app",
+  "crates/fun-wasm",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["fun-edit-pro contributors"]
+
+[workspace.dependencies]
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+cpal = "0.15"
+hound = "3.5"
+symphonia = { version = "0.5", features = ["wav", "pcm"] }
+rfd = "0.15"
+crossbeam-channel = "0.5"
+ringbuf = "0.4"
+
+# UI
+iced = { version = "0.13", features = ["canvas", "tokio", "wgpu"] }
+
+# Internal
+fun-core = { path = "crates/fun-core" }
+fun-audio = { path = "crates/fun-audio" }
+fun-dsp = { path = "crates/fun-dsp" }
+fun-plugins = { path = "crates/fun-plugins" }

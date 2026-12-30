@@ -1,0 +1,10 @@
+{
+  "plugin": "fun.gain",
+  "presets": [
+    { "name": "Unity (0 dB)", "values": { "gainDb": 0 } },
+    { "name": "Boost +3 dB", "values": { "gainDb": 3 } },
+    { "name": "Boost +6 dB", "values": { "gainDb": 6 } },
+    { "name": "Cut -3 dB", "values": { "gainDb": -3 } },
+    { "name": "Cut -6 dB", "values": { "gainDb": -6 } }
+  ]
+}

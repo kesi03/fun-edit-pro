@@ -1,0 +1,6 @@
+{
+  "framework": "web",
+  "root": "src",
+  "style": "nova",
+  "theme": true
+}

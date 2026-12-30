@@ -1,0 +1,26 @@
+[package]
+name = "fun-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+asio = ["fun-audio/asio"]
+clap = ["fun-plugins/clap"]
+vst2 = ["fun-plugins/vst2"]
+vst3 = ["fun-plugins/vst3"]
+all-plugin-formats = ["clap", "vst2", "vst3"]
+
+[dependencies]
+fun-core.workspace = true
+fun-audio.workspace = true
+fun-dsp.workspace = true
+fun-plugins.workspace = true
+anyhow.workspace = true
+iced.workspace = true
+rfd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

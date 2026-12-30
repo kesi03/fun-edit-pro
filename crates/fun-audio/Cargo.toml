@@ -1,0 +1,21 @@
+[package]
+name = "fun-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+asio = ["cpal/asio"]
+
+[dependencies]
+fun-core.workspace = true
+fun-dsp.workspace = true
+anyhow.workspace = true
+cpal.workspace = true
+crossbeam-channel.workspace = true
+hound.workspace = true
+ringbuf.workspace = true
+symphonia.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

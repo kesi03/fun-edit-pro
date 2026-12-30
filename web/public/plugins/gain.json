@@ -1,0 +1,14 @@
+{
+  "id": "fun.sample_gain_wasm",
+  "name": "Sample WASM Gain (-2 dB)",
+  "version": "1.0.0",
+  "author": "Fun Edit Pro",
+  "category": "Amplitude",
+  "description": "Sample WASM plugin demonstrating fun-dsp-v1 ABI. Applies fixed gain and clamp.",
+  "wasm": "gain.wasm",
+  "presets": "gain.presets.json",
+  "params": [
+    { "id": "gainDb", "name": "Gain (dB) (host fallback)", "type": "float", "min": -60, "max": 24, "default": -2, "unit": "dB" }
+  ],
+  "entry": { "process": "process", "abi": "fun-dsp-v1" }
+}
