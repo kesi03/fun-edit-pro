@@ -1239,6 +1239,24 @@ async function loadPluginSlotsFromDb(){
   } catch(e){ console.warn('loadPluginSlotsFromDb failed', e); }
 }
 
+async function loadElectronPluginHome(){
+  const api = (window as any).funEdit?.plugins;
+  if(!api) return;
+  try {
+    await api.home();
+    const items = await api.list();
+    for(const item of items || []){
+      const pkg = await api.read(item.manifest);
+      const presets = pkg.presets ? (JSON.parse(new TextDecoder().decode(new Uint8Array(pkg.presets.data))).presets || []) : [];
+      const wasm = pkg.wasm ? new Uint8Array(pkg.wasm.data).buffer : undefined;
+      const icon = pkg.icon ? new Uint8Array(pkg.icon.data).buffer : undefined;
+      const jsCode = pkg.js ? new TextDecoder().decode(new Uint8Array(pkg.js.data)) : undefined;
+      await registerPluginPackage(pkg.manifest, presets, wasm, icon, pkg.icon?.name, jsCode);
+    }
+    if(items?.length) statusEl.textContent = `Loaded ${items.length} plugin(s) from Electron plugins folder`;
+  } catch(e){ console.warn('loadElectronPluginHome failed', e); }
+}
+
 async function loadPluginPackage(files: FileList){
   const all = Array.from(files);
   const zips = all.filter(f=>f.name.toLowerCase().endsWith('.zip'));
@@ -1411,6 +1429,6 @@ async function loadBuiltinPluginManifests(){
 }
 const masterKnob=document.getElementById('masterKnob') as any
 if(masterKnob){ const onMaster=(e:any)=>{ masterGain = Math.max(0,Math.min(1.5,(Number(e?.detail?.value ?? masterKnob.value ?? 100))/100)); statusEl.textContent = `Master ${Math.round(masterGain*100)}%`; if(viewMode==='mixer') renderMixer(); }; masterKnob.addEventListener('input', onMaster); masterKnob.addEventListener('change', onMaster); }
-draw(); refreshList(); tick(); loadWasm(); void loadBuiltinPluginManifests(); void loadPluginSlotsFromDb(); renderBookmarks()
+draw(); refreshList(); tick(); loadWasm(); void loadBuiltinPluginManifests(); void loadPluginSlotsFromDb(); void loadElectronPluginHome(); renderBookmarks()
 
 
