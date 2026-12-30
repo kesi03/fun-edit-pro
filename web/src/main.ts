@@ -72,6 +72,20 @@ app.innerHTML = `
     <div style="width:120px;height:10px;background:#0b0f14;border:1px solid #445"><div id="meterL" style="height:4px;width:0%;background:#2ecc71"></div><div id="meterR" style="height:4px;width:0%;background:#2ecc71;margin-top:2px"></div></div>
   </div>
   <div id="ctxMenu" style="display:none;position:fixed;z-index:999;background:#1f1f1f;color:#eee;border:1px solid #555;min-width:200px;font-size:13px;box-shadow:2px 2px 10px rgba(0,0,0,.6)"></div>
+  <div id="eqGraphModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1001;align-items:center;justify-content:center">
+    <div style="width:min(760px,96vw);background:#1b1f27;color:#eee;border:1px solid #667;padding:12px;font:13px Tahoma,sans-serif">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Spectrum EQ / Spectrograph</b><button id="eqGraphClose">X</button></div>
+      <canvas id="eqGraphCanvas" width="720" height="280" style="width:100%;max-width:720px;background:#111;border:1px solid #555;display:block;margin:0 auto"></canvas>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <label>LF <input id="eqLf" type="range" min="-18" max="18" value="0"></label>
+        <label>LMF <input id="eqLmf" type="range" min="-18" max="18" value="0"></label>
+        <label>HMF <input id="eqHmf" type="range" min="-18" max="18" value="0"></label>
+        <label>HF <input id="eqHf" type="range" min="-18" max="18" value="0"></label>
+        <button id="eqGraphApply">Apply 3-Band EQ</button>
+      </div>
+      <div style="margin-top:6px;color:#aaa;font-size:11px">Drag points on the line to shape EQ (basic). Use Apply to render to selected clip.</div>
+    </div>
+  </div>
   <div id="fxModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;align-items:center;justify-content:center">
     <div style="width:min(520px,94vw);background:#1b1f27;color:#eee;border:1px solid #556;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.6);font:13px Tahoma, sans-serif">
       <div id="fxTitle" style="font-weight:bold;margin-bottom:8px">Effect</div>
@@ -406,6 +420,35 @@ document.getElementById('trimBtn')!.addEventListener('click', ()=>{
   pausedAt=0; markerStart=0; markerEnd=e-s; markerLoopEnd=null; stop(); refreshList(); draw(); updateMarkerReadout(); statusEl.textContent='Trimmed to selection.'
 })
 document.getElementById('rewBtn')!.addEventListener('click', ()=>{ pausedAt=0; stop(); draw(); statusEl.textContent='Rewound.' })
+function openEqGraph(){
+  const modal=document.getElementById('eqGraphModal') as HTMLDivElement|null;
+  const canvas=document.getElementById('eqGraphCanvas') as HTMLCanvasElement|null;
+  if(!modal||!canvas) return;
+  const ctx2=canvas.getContext('2d')!;
+  const lf=document.getElementById('eqLf') as HTMLInputElement;
+  const lmf=document.getElementById('eqLmf') as HTMLInputElement;
+  const hmf=document.getElementById('eqHmf') as HTMLInputElement;
+  const hf=document.getElementById('eqHf') as HTMLInputElement;
+  const points=[{x:0.12,y:0.5},{x:0.35,y:0.5},{x:0.65,y:0.5},{x:0.88,y:0.5}];
+  const sync=()=>{ points[0].y=0.5-(+lf.value/18)*0.4; points[1].y=0.5-(+lmf.value/18)*0.4; points[2].y=0.5-(+hmf.value/18)*0.4; points[3].y=0.5-(+hf.value/18)*0.4; drawEq(); };
+  const drawEq=()=>{
+    const w=canvas.width,h=canvas.height; ctx2.clearRect(0,0,w,h); ctx2.fillStyle='#111'; ctx2.fillRect(0,0,w,h);
+    ctx2.strokeStyle='#333'; for(let i=1;i<4;i++){ ctx2.beginPath(); ctx2.moveTo(0,(h*i)/4); ctx2.lineTo(w,(h*i)/4); ctx2.stroke(); ctx2.beginPath(); ctx2.moveTo((w*i)/4,0); ctx2.lineTo((w*i)/4,h); ctx2.stroke(); }
+    ctx2.strokeStyle='#8fd3a6'; ctx2.lineWidth=2; ctx2.beginPath();
+    for(let x=0;x<=w;x++){ const t=x/w; const y=points.reduce((sum,p)=>{ const dx=(t-p.x)*4; return sum + (0.5-p.y)*Math.exp(-dx*dx); },0); const yy=(0.5-y)*h; if(x===0) ctx2.moveTo(x,yy); else ctx2.lineTo(x,yy); }
+    ctx2.stroke();
+    points.forEach((p,idx)=>{ ctx2.fillStyle=['#7fd3ff','#6fd68a','#f2c94c','#f26d6d'][idx]; ctx2.beginPath(); ctx2.arc(p.x*w,p.y*h,7,0,Math.PI*2); ctx2.fill(); });
+  };
+  let drag=-1;
+  canvas.onpointerdown=(e)=>{ const r=canvas.getBoundingClientRect(); const x=(e.clientX-r.left)*(canvas.width/r.width); const y=(e.clientY-r.top)*(canvas.height/r.height); drag=points.findIndex(p=>Math.hypot(p.x*canvas.width-x,p.y*canvas.height-y)<12); if(drag>=0) canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointermove=(e)=>{ if(drag<0) return; const r=canvas.getBoundingClientRect(); const y=(e.clientY-r.top)*(canvas.height/r.height); points[drag].y=Math.max(0.1,Math.min(0.9,y/canvas.height)); const v=(0.5-points[drag].y)/0.4*18; [lf,lmf,hmf,hf][drag].value=String(Math.round(v)); drawEq(); };
+  canvas.onpointerup=()=>{ drag=-1; };
+  [lf,lmf,hmf,hf].forEach(inp=>inp.oninput=sync);
+  (document.getElementById('eqGraphClose') as HTMLButtonElement).onclick=()=>{ modal.style.display='none'; };
+  (document.getElementById('eqGraphApply') as HTMLButtonElement).onclick=()=>{ const fx=getEffectById('cep.eq3'); if(fx){ showEffectDialog(fx); setTimeout(()=>{ const set=(id:string,val:string)=>{ const el=document.querySelector(`[data-param="${id}"]`) as HTMLInputElement|null; if(el){ el.value=val; el.dispatchEvent(new Event('input')); } }; set('lowDb',lf.value); set('midDb',lmf.value); set('highDb',hf.value); },50); } };
+  modal.style.display='flex'; sync();
+}
+
 function renderMixer(){
   const el=document.getElementById('mixerView') as HTMLDivElement;
   if(!el) return;
@@ -440,6 +483,43 @@ function renderMixer(){
     <div style="width:210px;min-width:210px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:${color};padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">CHANNEL</div>
       ${sec(`t${i}-input`,'INPUT',inputSec,'#d2d4d5')}
+      ${sec(`t${i}-dyn`,'DYNAMICS',`
+        <div style="font-size:9px;font-weight:700;margin-bottom:4px;color:#333">COMPRESSOR</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;justify-items:center;align-items:start">
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="thresholdDb" value="-18" min="-60" max="0" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>THRESH</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="ratio" value="4" min="1" max="20" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>RATIO</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>MAKEUP</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.hardlimit" data-param="thresholdDb" value="-1" min="-60" max="0" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>LIMIT</div></div>
+        </div>
+        <div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap">
+          <button data-openfx="cep.compressor" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">COMP</button>
+          <button data-openfx="cep.hardlimit" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LIMIT</button>
+        </div>
+        <div style="font-size:9px;font-weight:700;margin:8px 0 4px;color:#333">GATE / EXPANDER</div>
+        <div style="display:flex;gap:8px;justify-content:space-around;align-items:flex-start">
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.noisegate" data-param="thresholdDb" value="-40" min="-90" max="0" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>THRESH</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.noise_reduction" data-param="attenDb" value="-20" min="-60" max="0" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>RANGE</div></div>
+        </div>
+        <div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap">
+          <button data-openfx="cep.noisegate" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">GATE</button>
+          <button data-openfx="cep.noise_reduction" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">DENOISE</button>
+        </div>`, '#d7d9da')}
+      ${sec(`t${i}-eq`,'EQ',`
+        <button data-eqgraph="1" style="display:block;margin:0 auto 6px;background:#111;color:#9f9;padding:2px 8px;border:1px solid #555;font-size:9px">EQ GRAPH</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;justify-items:center;align-items:start">
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="highDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>HF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="freq" value="3000" min="200" max="12000" step="10" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>kHz</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="midDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>MF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="q" value="1" min="0.2" max="10" step="0.1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>Q</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="lowDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>LF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="gainDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>GAIN</div></div>
+        </div>
+        <div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap">
+          <button data-openfx="cep.eq3" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">3-BAND</button>
+          <button data-openfx="cep.parametric_eq" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">PARA</button>
+          <button data-openfx="cep.bassboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LOW</button>
+          <button data-openfx="cep.trebleboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">HIGH</button>
+        </div>`, '#cfd2d3')}
       ${sec(`t${i}-sends`,'FX SENDS',sends,'#c5c8c9')}
       ${sec(`t${i}-ins`,'INSERTS',inserts,'#bfc2c3')}
       <div style="margin-top:auto;padding:8px 6px;background:#aeb1b3;display:flex;flex-direction:column;align-items:center;gap:8px">
@@ -467,7 +547,13 @@ function renderMixer(){
   const master = `
     <div style="width:180px;min-width:180px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:#d65f5f;padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">MASTER</div>
-      ${sec('m-comp','COMPRESSOR',`<div style="display:flex;justify-content:space-around;font-size:9px;font-weight:700"><span>THRESH</span><span>RATIO</span></div><div style="display:flex;justify-content:space-around;margin-top:6px"><div style="width:28px;height:28px;border-radius:50%;background:#555;border:3px solid #333"></div><div style="width:28px;height:28px;border-radius:50%;background:#555;border:3px solid #333"></div></div>`,'#c8cbcd')}
+      ${sec('m-comp','COMPRESSOR',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;justify-items:center">
+        <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="thresholdDb" value="-18" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>THRESH</div></div>
+        <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="ratio" value="4" min="1" max="20" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>RATIO</div></div>
+        <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>MAKEUP</div></div>
+        <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.hardlimit" data-param="thresholdDb" value="-1" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>LIMIT</div></div>
+      </div>
+      <div style="display:flex;gap:4px;justify-content:center;margin-top:8px"><button data-openfx="cep.compressor" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">COMP</button><button data-openfx="cep.hardlimit" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LIMIT</button></div>`,'#c8cbcd')}
       ${sec('m-ret','FX RETURNS',[1,2,3,4].map(n=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px"><span style="width:10px">${n}</span><div style="flex:1;background:#e7e7e7;border:1px solid #888;padding:3px">Return ${n}</div><div style="width:18px;height:18px;border-radius:50%;background:#555;border:2px solid #333"></div></div>`).join(''),'#bfc2c3')}
       <div style="margin-top:auto;padding:10px 8px;background:#9ea2a5;display:flex;flex-direction:column;align-items:center;gap:8px">
         <div style="font-size:10px;font-weight:700">PAN C</div>
@@ -499,6 +585,9 @@ function renderMixer(){
   el.querySelectorAll('[data-send="level"]').forEach(inp=>{ const h=(e:any)=>{ const i=Number((inp as HTMLElement).dataset.i); const n=Number((inp as HTMLElement).dataset.n); ensureSends(i)[n].level=Math.max(0,Math.min(1,Number(e?.detail?.value ?? (inp as any).value ?? 0)/100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
   el.querySelectorAll('button[data-send="pre"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLElement).dataset.i); const n=Number((btn as HTMLElement).dataset.n); ensureSends(i)[n].pre=!ensureSends(i)[n].pre; renderMixer(); }));
   el.querySelectorAll('button[data-send="active"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLElement).dataset.i); const n=Number((btn as HTMLElement).dataset.n); ensureSends(i)[n].active=!ensureSends(i)[n].active; renderMixer(); }));
+  el.querySelectorAll('[data-openfx]').forEach(btn=>btn.addEventListener('click', ()=>{ const id=(btn as HTMLElement).dataset.openfx!; const fx=getEffectById(id); if(fx) showEffectDialog(fx); }));
+  el.querySelectorAll('[data-fxopen]').forEach(k=>{ const h=()=>{ const id=(k as HTMLElement).dataset.fxopen!; const fx=getEffectById(id); if(fx) showEffectDialog(fx); }; k.addEventListener('dblclick', h); });
+  el.querySelectorAll('[data-eqgraph]').forEach(btn=>btn.addEventListener('click', ()=>{ openEqGraph(); }));
 }
 
 async function syncWaveSurfer(){
