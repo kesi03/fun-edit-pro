@@ -602,9 +602,8 @@ function renderMixer(){
         <div data-insert="master" data-slot="1" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;cursor:pointer">+ Add effect</div>`,'#bfc2c3')}
       <div style="margin-top:auto;padding:10px 8px;background:#9ea2a5;display:flex;flex-direction:column;align-items:center;gap:8px">
         <div style="font-size:10px;font-weight:700">${masterPanText}</div>
-        <div style="position:relative;width:72px;height:60px">
-          <div style="position:absolute;left:2px;top:8px;width:68px;height:34px;border:1px solid #777;background:linear-gradient(#b6babc,#8f9498);border-radius:3px"></div>
-          <div style="position:absolute;left:35px;top:6px;width:2px;height:38px;background:#555"></div>
+        <div style="position:relative;width:72px;height:54px">
+          ${[-5,-4,-3,-2,-1,0,1,2,3,4,5].map(n=>{ const tAng=n*27*Math.PI/180; const x=33+28*Math.sin(tAng); const y=28-26*Math.cos(tAng); const lit=n===0 || (n*masterPan*5>0 && Math.abs(n)<=Math.abs(masterPan*5)); return `<div style="position:absolute;left:${x}px;top:${y}px;width:5px;height:5px;border-radius:50%;background:${lit?(n===0?'#3b5':'#fc2'):'#666'};border:1px solid #333"></div>`; }).join('')}
           <div style="position:absolute;left:20px;top:14px;width:32px;height:32px;border-radius:50%;background:#444;border:3px solid #222;box-sizing:border-box;transform:rotate(${masterPanA}deg);display:flex;justify-content:center"><div style="width:3px;height:10px;background:#fff"></div></div>
         </div>
         <input data-mix="masterpan" type="range" min="-1" max="1" step="0.01" value="${masterPan}" style="width:100%">
