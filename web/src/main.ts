@@ -92,7 +92,8 @@ app.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Plugin Manager</b><button id="pluginMgrClose">X</button></div>
       <div style="margin-bottom:8px;color:#bbb;font-size:12px">Bundled plugins load from the app. Imported .zip/.json/.wasm/.js packages are saved as browser slots (IndexedDB).</div>
       <div id="pluginMgrList"></div>
-      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button id="pluginMgrImport">Import Package...</button><button id="pluginMgrRefresh">Refresh</button></div>
+      <div id="pluginMgrDrop" style="margin-top:10px;padding:10px;border:1px dashed #688;color:#bcd;background:#1a2028;text-align:center">Drop plugin .zip / .json+.wasm+.js files here</div>
+      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="pluginMgrImport">Import Package...</button><button id="pluginMgrFolder">Import Folder...</button><button id="pluginMgrRefresh">Refresh</button></div>
     </div>
   </div>
   <div id="assignFxModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1002;align-items:center;justify-content:center">
@@ -1144,6 +1145,7 @@ async function openPluginManager(){
   const close=()=>{ modal.style.display='none'; };
   (document.getElementById('pluginMgrClose') as HTMLButtonElement).onclick=close;
   (document.getElementById('pluginMgrImport') as HTMLButtonElement).onclick=()=> (document.getElementById('pluginInput') as HTMLInputElement).click();
+  (document.getElementById('pluginMgrFolder') as HTMLButtonElement | null)?.addEventListener('click', ()=>{ void pickPluginFolder(); });
   let activeCat = 'All';
   let activeSource = 'All';
   const render=async()=>{
@@ -1259,6 +1261,53 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
   statusEl.textContent = `Loaded plugin: ${manifest.name} (${manifest.id})`;
 }
 
+async function pickPluginFolder(){
+  const picker = (window as any).showDirectoryPicker;
+  if(!picker){ statusEl.textContent = 'Folder picker not supported in this browser. Use Import Package (.zip/files) instead.'; return; }
+  try {
+    statusEl.textContent = 'Select a plugin folder...';
+    const dir = await picker();
+    const files: File[] = [];
+    for await (const entry of (dir as any).values()){
+      if(entry?.kind === 'file'){
+        const f = await entry.getFile();
+        if(/\.(json|wasm|js|mjs|png|presets\.json)$/i.test(f.name) || f.name.toLowerCase().includes('presets')) files.push(f);
+      }
+    }
+    if(!files.length){ statusEl.textContent = 'No plugin files found in selected folder.'; return; }
+    statusEl.textContent = `Loading ${files.length} file(s) from folder...`;
+    await loadPluginPackageFiles(files, true);
+  } catch(e:any){
+    if(e?.name !== 'AbortError') statusEl.textContent = `Folder import failed: ${e?.message||e}`;
+  }
+}
+
+function wirePluginDrop(){
+  const modal = document.getElementById('pluginMgrModal') as HTMLDivElement | null;
+  const drop = document.getElementById('pluginMgrDrop') as HTMLDivElement | null;
+  const onDragOver = (e:DragEvent)=>{ if(Array.from(e.dataTransfer?.types||[]).includes('Files')){ e.preventDefault(); if(drop){ drop.style.borderColor='#9fd6ff'; drop.style.background='#223040'; } } };
+  const onDragLeave = ()=>{ if(drop){ drop.style.borderColor='#688'; drop.style.background='#1a2028'; } };
+  const onDrop = async (e:DragEvent)=>{
+    const files = Array.from(e.dataTransfer?.files||[]);
+    if(!files.length) return;
+    e.preventDefault(); onDragLeave();
+    const looksLikePlugin = files.some(f=>/\.(zip|wasm|json|js|mjs|png)$/i.test(f.name));
+    if(!looksLikePlugin) return;
+    statusEl.textContent = `Importing ${files.length} dropped file(s)...`;
+    await loadPluginPackage(files as any);
+  };
+  [modal, drop].forEach(el=>{ if(!el) return; el.addEventListener('dragover', onDragOver as any); el.addEventListener('dragleave', onDragLeave as any); el.addEventListener('drop', onDrop as any); });
+  window.addEventListener('dragover', (e)=>{ if(Array.from(e.dataTransfer?.types||[]).includes('Files')) e.preventDefault(); });
+  window.addEventListener('drop', async (e)=>{
+    const files = Array.from(e.dataTransfer?.files||[]); if(!files.length) return;
+    const looksLikePlugin = files.some(f=>/\.(zip|wasm|json|js|mjs)$/i.test(f.name));
+    if(!looksLikePlugin) return; // let other handlers deal
+    e.preventDefault();
+    statusEl.textContent = `Importing ${files.length} dropped plugin file(s)...`;
+    await loadPluginPackage(files as any);
+  });
+}
+
 async function loadPluginPackageFiles(files: File[], persist=true){
   const byName = new Map<string, File>();
   for(const f of files) byName.set(f.name.toLowerCase(), f);
@@ -1307,7 +1356,7 @@ async function loadElectronPluginHome(){
   } catch(e){ console.warn('loadElectronPluginHome failed', e); }
 }
 
-async function loadPluginPackage(files: FileList){
+async function loadPluginPackage(files: FileList | File[]){
   const all = Array.from(files);
   const mgr = document.getElementById('pluginMgrList') as HTMLDivElement | null;
   const setProg = (msg:string)=>{ statusEl.textContent = msg; if(mgr && document.getElementById('pluginMgrModal')?.style.display==='flex') { mgr.innerHTML = `<div style="padding:12px;color:#bfe2ff">${msg}</div>`; } };
@@ -1488,6 +1537,6 @@ async function loadBuiltinPluginManifests(){
 }
 const masterKnob=document.getElementById('masterKnob') as any
 if(masterKnob){ const onMaster=(e:any)=>{ masterGain = Math.max(0,Math.min(1.5,(Number(e?.detail?.value ?? masterKnob.value ?? 100))/100)); statusEl.textContent = `Master ${Math.round(masterGain*100)}%`; if(viewMode==='mixer') renderMixer(); }; masterKnob.addEventListener('input', onMaster); masterKnob.addEventListener('change', onMaster); }
-draw(); refreshList(); tick(); loadWasm(); void loadBuiltinPluginManifests(); void loadPluginSlotsFromDb(); void loadElectronPluginHome(); renderBookmarks()
+draw(); refreshList(); tick(); loadWasm(); void loadBuiltinPluginManifests(); void loadPluginSlotsFromDb(); void loadElectronPluginHome(); renderBookmarks(); wirePluginDrop();
 
 
