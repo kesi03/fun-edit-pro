@@ -597,7 +597,11 @@ function renderMixer(){
           <button data-openfx="cep.bassboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LOW</button>
           <button data-openfx="cep.trebleboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">HIGH</button>
         </div>`, '#cfd2d3')}
-      ${sec('m-ret','FX RETURNS',[1,2,3,4,5,6,7,8].map(n=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px"><span style="width:10px">${n}</span><div style="flex:1;background:#e7e7e7;border:1px solid #888;padding:3px">Return ${n}</div><div style="width:18px;height:18px;border-radius:50%;background:#555;border:2px solid #333"></div></div>`).join(''),'#c5c8c9')}
+      ${sec('m-ret','FX RETURNS',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px">${masterReturns.map((r,n)=>{ const fx=r.effectId?getEffectById(r.effectId):null; const label=fx?fx.name:`Return ${n+1}`; return `<div style="display:flex;align-items:center;gap:4px;font-size:9px;min-width:0">
+          <span style="width:10px;font-weight:700;color:#222">${n+1}</span>
+          <button data-returnfx="${n}" title="${label}" style="flex:1;min-width:0;background:#e7e7e7;border:1px solid #888;padding:3px;font-size:9px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer">${label}</button>
+          <button data-returnact="${n}" style="padding:2px 4px;font-size:7px;line-height:1.1;background:${r.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;border:1px solid #777">ACT</button>
+        </div>`; }).join('')}</div>`,'#c5c8c9')}
       ${sec('m-ins','INSERTS',`<div data-insert="master" data-slot="0" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px;cursor:pointer">+ Add effect</div>
         <div data-insert="master" data-slot="1" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;cursor:pointer">+ Add effect</div>`,'#bfc2c3')}
       <div style="margin-top:auto;padding:10px 8px;background:#9ea2a5;display:flex;flex-direction:column;align-items:center;gap:8px">
@@ -643,6 +647,10 @@ function renderMixer(){
   el.querySelectorAll('[data-openfx]').forEach(btn=>btn.addEventListener('click', ()=>{ const id=(btn as HTMLElement).dataset.openfx!; const fx=getEffectById(id); if(fx) showEffectDialog(fx); }));
   el.querySelectorAll('[data-fxopen]').forEach(k=>{ const h=()=>{ const id=(k as HTMLElement).dataset.fxopen!; const fx=getEffectById(id); if(fx) showEffectDialog(fx); }; k.addEventListener('dblclick', h); });
   el.querySelectorAll('[data-eqgraph]').forEach(btn=>btn.addEventListener('click', ()=>{ openEqGraph(); }));
+  el.querySelectorAll('[data-returnact]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnact); if(masterReturns[n]){ masterReturns[n].active=!masterReturns[n].active; renderMixer(); statusEl.textContent = `Return ${n+1} ${masterReturns[n].active?'active':'inactive'}`; } }));
+  el.querySelectorAll('[data-returnfx]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnfx); const fxIds = [...builtinEffects.map(e=>e.id), ...loadedPlugins.map(p=>p.id)]; const names = fxIds.map(id=>getEffectById(id)?.name||id);
+    const pick = window.prompt(`Return ${n+1} effect (enter number):\n` + names.map((nm,i)=>`${i+1}. ${nm}`).join('\n'), '1');
+    if(!pick) return; const idx = Number(pick)-1; const id = fxIds[idx]; if(!id) return; masterReturns[n].effectId=id; pendingReturnSlot=n; renderMixer(); const fx=getEffectById(id); if(fx) showEffectDialog(fx); statusEl.textContent = `Return ${n+1}: ${fx?.name||id}`; }));
 }
 
 async function syncWaveSurfer(){
@@ -677,6 +685,8 @@ let draggingClip: {track:number,index:number,offset:number,mode:'move'|'trimL'|'
 let snapEnabled = true
 let masterGain = 1
 let masterPan = 0
+let masterReturns: {active:boolean; effectId:string|null}[] = Array.from({length:8},()=>({active:false,effectId:null}))
+let pendingReturnSlot: number | null = null
 const mixerCollapsed: Record<string, boolean> = {}
 const trackSends: Record<number, {level:number;pre:boolean;active:boolean}[]> = {}
 function ensureSends(i:number){ if(!trackSends[i]) trackSends[i]=Array.from({length:8},()=>({level:0,pre:true,active:false})); while(trackSends[i].length<8) trackSends[i].push({level:0,pre:true,active:false}); return trackSends[i]; }
