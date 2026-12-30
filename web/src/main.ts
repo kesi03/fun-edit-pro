@@ -617,7 +617,9 @@ function renderMixer(){
         </div>
         <div style="display:flex;gap:12px;height:190px;align-items:stretch">
           <div style="width:10px;background:linear-gradient(#111 ${Math.max(0,100-Math.round(t.gain*66))}%,#e44 ${Math.max(0,100-Math.round(t.gain*66))}%,#ec3 45%,#3b5 60%);border:1px solid #333"></div>
-          <div style="width:34px;position:relative"><div style="position:absolute;left:15px;width:4px;height:100%;background:#222"></div><div style="position:absolute;left:4px;width:26px;height:38px;top:${Math.round((1.5-t.gain)/1.5*150)}px;background:#ddd;border:1px solid #111;border-radius:3px;box-shadow:0 3px 5px #0008"></div><input data-mix="gainfader" data-i="${i}" type="range" min="0" max="1.5" step="0.01" value="${t.gain}" style="position:absolute;left:-78px;top:78px;width:190px;height:34px;transform:rotate(-90deg);opacity:0;cursor:pointer"></div>
+          <div style="width:44px;display:flex;align-items:center;justify-content:center">
+            <input data-mix="gainfader" data-i="${i}" type="range" min="0" max="1.5" step="0.01" value="${t.gain}" style="width:180px;height:34px;transform:rotate(-90deg);accent-color:#ddd;cursor:pointer">
+          </div>
         </div>
         <div style="font-size:10px">${( (t.gain-1)*12 ).toFixed(1)} dB</div>
         <div style="font-size:9px;font-weight:700;text-align:center">OUTPUT TO<br><span style="display:inline-block;margin-top:4px;padding:3px 8px;background:#eee;border:1px solid #888">Master</span></div>
@@ -701,7 +703,9 @@ function renderMixer(){
         </div>
         <div style="display:flex;gap:12px;height:190px;align-items:stretch">
           <div style="width:10px;background:linear-gradient(#111 ${Math.max(0,100-Math.round(masterGain*66))}%,#e44 ${Math.max(0,100-Math.round(masterGain*66))}%,#ec3 45%,#3b5 60%);border:1px solid #333"></div>
-          <div style="width:34px;position:relative"><div style="position:absolute;left:15px;width:4px;height:100%;background:#222"></div><div style="position:absolute;left:4px;width:26px;height:38px;top:${Math.round((1.5-masterGain)/1.5*150)}px;background:#ddd;border:1px solid #111;border-radius:3px;box-shadow:0 3px 5px #0008"></div><input data-mix="masterfader" type="range" min="0" max="1.5" step="0.01" value="${masterGain}" style="position:absolute;left:-78px;top:78px;width:190px;height:34px;transform:rotate(-90deg);opacity:0;cursor:pointer"></div>
+          <div style="width:44px;display:flex;align-items:center;justify-content:center">
+            <input data-mix="masterfader" type="range" min="0" max="1.5" step="0.01" value="${masterGain}" style="width:180px;height:34px;transform:rotate(-90deg);accent-color:#ddd;cursor:pointer">
+          </div>
         </div>
         <div style="font-size:10px">${((masterGain-1)*12).toFixed(1)} dB</div>
         <div style="display:flex;align-items:flex-end;gap:8px">
