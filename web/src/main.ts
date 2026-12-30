@@ -511,16 +511,17 @@ function openAssignEffectDialog(target:{kind:'return'; index:number} | {kind:'tr
       const fx=getEffectById(id);
       close();
       renderMixer();
-      if(fx) showEffectDialog(fx);
-      statusEl.textContent = `Assigned ${fx?.name||id}`;
+      statusEl.textContent = `Assigned ${fx?.manifest?.name||fx?.name||id}. Click the effect slot to edit parameters.`;
+
     }));
   };
   search.value=''; search.oninput=()=>render(search.value);
   (document.getElementById('assignFxClear') as HTMLButtonElement).onclick=()=>{
     if(!assignFxTarget) return;
-    if(assignFxTarget.kind==='return'){ masterReturns[assignFxTarget.index].effectId=null; }
-    if(assignFxTarget.kind==='masterInsert'){ masterInserts[assignFxTarget.slot].effectId=null; }
-    if(assignFxTarget.kind==='trackInsert'){ ensureTrackInserts(assignFxTarget.track)[assignFxTarget.slot].effectId=null; }
+    if(!confirm('Remove/clear this effect slot?')) return;
+    if(assignFxTarget.kind==='return'){ masterReturns[assignFxTarget.index].effectId=undefined; masterReturns[assignFxTarget.index].active=false; }
+    if(assignFxTarget.kind==='masterInsert'){ masterInserts[assignFxTarget.slot].effectId=undefined; masterInserts[assignFxTarget.slot].active=false; }
+    if(assignFxTarget.kind==='trackInsert'){ const s=ensureTrackInserts(assignFxTarget.track)[assignFxTarget.slot]; s.effectId=undefined; s.active=false; }
     close(); renderMixer(); statusEl.textContent='Effect slot cleared.';
   };
   modal.style.display='flex';
@@ -767,8 +768,8 @@ function renderMixer(){
   el.querySelectorAll('[data-mix="pan"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
   el.querySelectorAll('[data-mix="mute"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].mute=!tracks[i].mute; renderMixer(); refreshList(); draw(); }));
   el.querySelectorAll('[data-mix="solo"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].solo=!tracks[i].solo; renderMixer(); refreshList(); draw(); }));
-  el.querySelectorAll('[data-trackindex]').forEach(ch=>{ ch.addEventListener('click', ()=>{ mixerFocus='track'; selectedTrack=Number((ch as HTMLElement).dataset.trackindex); refreshList(); renderMixer(); }); ch.addEventListener('focus', ()=>{ mixerFocus='track'; selectedTrack=Number((ch as HTMLElement).dataset.trackindex); }); });
-  el.querySelectorAll('[data-masterfocus]').forEach(ch=>{ ch.addEventListener('click', ()=>{ mixerFocus='master'; renderMixer(); }); ch.addEventListener('focus', ()=>{ mixerFocus='master'; }); });
+  el.querySelectorAll('[data-trackindex]').forEach(ch=>{ ch.addEventListener('click', (e)=>{ const t=e.target as HTMLElement; if(t.closest('button,input,select,textarea,audio-ui-knob')) return; mixerFocus='track'; selectedTrack=Number((ch as HTMLElement).dataset.trackindex); refreshList(); renderMixer(); }); ch.addEventListener('focus', ()=>{ mixerFocus='track'; selectedTrack=Number((ch as HTMLElement).dataset.trackindex); }); });
+  el.querySelectorAll('[data-masterfocus]').forEach(ch=>{ ch.addEventListener('click', (e)=>{ const t=e.target as HTMLElement; if(t.closest('button,input,select,textarea,audio-ui-knob')) return; mixerFocus='master'; renderMixer(); }); ch.addEventListener('focus', ()=>{ mixerFocus='master'; }); });
   el.querySelectorAll('[data-mix="master"]').forEach(m=>m.addEventListener('input', ()=>{ masterGain=parseFloat((m as HTMLInputElement).value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }));
   el.querySelectorAll('[data-mix="mastergainknob"]').forEach(inp=>{ const h=(e:any)=>{ const v=Number(e?.detail?.value ?? (inp as any).value ?? 100); masterGain=Math.max(0,Math.min(1.5,v/100)); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
   el.querySelectorAll('[data-mix="masterfader"]').forEach(inp=>inp.addEventListener('input', ()=>{ masterGain=parseFloat((inp as HTMLInputElement).value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }));
@@ -785,6 +786,21 @@ function renderMixer(){
     }
   }));
   el.querySelectorAll('[data-insertassign]').forEach(btn=>btn.addEventListener('click', ()=>{ const raw=(btn as HTMLElement).dataset.insertassign; const slotIndex=Number((btn as HTMLElement).dataset.slot||'0'); if(raw==='master'){ openAssignEffectDialog({kind:'masterInsert', slot:slotIndex}); } else { const track=Number(raw); selectedTrack=track; refreshList(); openAssignEffectDialog({kind:'trackInsert', track, slot:slotIndex}); } }));
+  el.querySelectorAll('[data-insertclear]').forEach(btn=>btn.addEventListener('click', ()=>{
+    const raw=(btn as HTMLElement).dataset.insertclear; const slotIndex=Number((btn as HTMLElement).dataset.slot||'0');
+    if(raw==='master'){
+      const fxId = masterInserts[slotIndex]?.effectId; if(!fxId) return;
+      const name = getEffectById(fxId)?.manifest?.name || fxId;
+      if(!confirm(`Remove effect "${name}" from Master Insert ${slotIndex+1}?`)) return;
+      masterInserts[slotIndex] = {effectId:undefined,active:false}; renderMixer(); return;
+    }
+    const i=Number(raw);
+    const ins = ensureTrackInserts(i);
+    const fxId = ins[slotIndex]?.effectId; if(!fxId) return;
+    const name = getEffectById(fxId)?.manifest?.name || fxId;
+    if(!confirm(`Remove effect "${name}" from Track ${i+1} Insert ${slotIndex+1}?`)) return;
+    ins[slotIndex] = {effectId:undefined,active:false}; renderMixer();
+  }));
   el.querySelectorAll('[data-send="level"]').forEach(inp=>{ const h=(e:any)=>{ const i=Number((inp as HTMLElement).dataset.i); const n=Number((inp as HTMLElement).dataset.n); ensureSends(i)[n].level=Math.max(0,Math.min(1,Number(e?.detail?.value ?? (inp as any).value ?? 0)/100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
   el.querySelectorAll('button[data-send="pre"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLElement).dataset.i); const n=Number((btn as HTMLElement).dataset.n); ensureSends(i)[n].pre=!ensureSends(i)[n].pre; renderMixer(); }));
   el.querySelectorAll('button[data-send="active"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLElement).dataset.i); const n=Number((btn as HTMLElement).dataset.n); ensureSends(i)[n].active=!ensureSends(i)[n].active; renderMixer(); }));
@@ -793,25 +809,13 @@ function renderMixer(){
   el.querySelectorAll('[data-eqgraph]').forEach(btn=>btn.addEventListener('click', ()=>{ openEqGraph(); }));
   el.querySelectorAll('[data-returnact]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnact); if(masterReturns[n]){ masterReturns[n].active=!masterReturns[n].active; renderMixer(); statusEl.textContent = `Return ${n+1} ${masterReturns[n].active?'active':'inactive'}`; } }));
   el.querySelectorAll('[data-returnfx]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnfx); const fxId = masterReturns[n]?.effectId; const fx = fxId ? getEffectById(fxId) : null; if(fx) showEffectDialog(fx); else openAssignEffectDialog({kind:'return', index:n}); }));
-  el.querySelectorAll('[data-insert]').forEach(slot=>slot.addEventListener('click', ()=>{
-    const raw=(slot as HTMLElement).dataset.insert; const slotIndex=Number((slot as HTMLElement).dataset.slot||'0');
-    if(raw==='master') { openAssignEffectDialog({kind:'insert', index:-1, slot:slotIndex}); return; }
-    const i=Number(raw); if(!Number.isNaN(i)) openAssignEffectDialog({kind:'insert', index:i, slot:slotIndex});
-  }));
-  el.querySelectorAll('[data-insertassign]').forEach(btn=>btn.addEventListener('click', ()=>{
-    const raw=(btn as HTMLElement).dataset.insertassign; const slotIndex=Number((btn as HTMLElement).dataset.slot||'0');
-    if(raw==='master') { openAssignEffectDialog({kind:'insert', index:-1, slot:slotIndex}); return; }
-    const i=Number(raw); if(!Number.isNaN(i)) openAssignEffectDialog({kind:'insert', index:i, slot:slotIndex});
-  }));
-  el.querySelectorAll('[data-insertclear]').forEach(btn=>btn.addEventListener('click', ()=>{
-    const raw=(btn as HTMLElement).dataset.insertclear; const slotIndex=Number((btn as HTMLElement).dataset.slot||'0');
-    if(raw==='master'){ const fx=masterInserts[slotIndex]; if(fx) masterInserts[slotIndex] = {effectId:undefined,active:false}; renderMixer(); return; }
-    const i=Number(raw); const t = tracks[i] as any;
-    if(t){ t.inserts = t.inserts || []; if(t.inserts[slotIndex]) t.inserts[slotIndex] = {effectId:undefined,active:false}; renderMixer(); }
-  }));
   el.querySelectorAll('[data-returnassign]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnassign); openAssignEffectDialog({kind:'return', index:n}); }));
-  el.querySelectorAll('[data-returnact]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnact); if(masterReturns[n]){ masterReturns[n].active=!masterReturns[n].active; renderMixer(); } }));
-  el.querySelectorAll('[data-returnclear]').forEach(btn=>btn.addEventListener('click', ()=>{ const n=Number((btn as HTMLElement).dataset.returnclear); if(masterReturns[n]){ masterReturns[n].effectId=undefined; masterReturns[n].active=false; renderMixer(); } }));
+  el.querySelectorAll('[data-returnclear]').forEach(btn=>btn.addEventListener('click', ()=>{ 
+    const n=Number((btn as HTMLElement).dataset.returnclear); const r = masterReturns[n]; if(!r?.effectId) return;
+    const name = getEffectById(r.effectId)?.manifest?.name || r.effectId;
+    if(!confirm(`Remove effect "${name}" from Return ${n+1}?`)) return;
+    r.effectId=undefined; r.active=false; renderMixer(); 
+  }));
   el.querySelectorAll('[data-returnlevel]').forEach(inp=>{ const h=(e:any)=>{ const n=Number((inp as HTMLElement).dataset.returnlevel); if(masterReturns[n]) masterReturns[n].level=Math.max(0,Math.min(1,Number(e?.detail?.value ?? (inp as any).value ?? 0)/100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
 }
 
