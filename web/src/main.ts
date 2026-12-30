@@ -1142,12 +1142,28 @@ function showEffectDialog(effect: BuiltInEffect){
   title.innerHTML = `${icon?`<img src="${icon}" style="width:20px;height:20px;vertical-align:middle;margin-right:6px;border:1px solid #555"/>`:''}${effect.manifest.name} <span style="color:#9fb0c7;font-weight:normal">(${effect.manifest.category})</span>`;
   presetSel.innerHTML = `<option value="">-- Preset --</option>` + effect.presets.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('');
   function render(values?:Record<string,any>){
-    paramsDiv.innerHTML = effect.manifest.params.map(p=>{
+    const renderParam = (p:any) => {
       const stateKey = fxKey(activeFxScope, effect.manifest.id, p.id);
       const v = values?.[p.id] ?? (fxParamState[stateKey] as any) ?? p.default;
       if(p.type==='bool') return `<label style="display:block;margin:6px 0"><input type="checkbox" data-param="${p.id}" ${v?'checked':''}/> ${p.name}</label>`;
       return `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="min-width:150px">${p.name}</span><input data-param="${p.id}" type="range" min="${p.min??0}" max="${p.max??1}" step="${p.type==='int'?1:((Number(p.max??1)-Number(p.min??0))/200).toFixed(4)}" value="${v}" style="flex:1"/><span data-val="${p.id}" style="min-width:80px">${v}${p.unit? ' '+p.unit:''}</span></label>`;
-    }).join('') || '<div style="color:#aaa">No parameters.</div>';
+    };
+    const ui:any = (effect.manifest as any).ui;
+    const groups = ui?.type === 'auto' && Array.isArray(ui.groups) ? ui.groups : null;
+    if(groups){
+      const used = new Set<string>();
+      const sections = groups.map((g:any)=>{
+        const ids: string[] = Array.isArray(g.parameters) ? g.parameters : [];
+        const params = ids.map((id:string)=>effect.manifest.params.find(p=>p.id===id)).filter(Boolean);
+        params.forEach((p:any)=>used.add(p.id));
+        if(!params.length) return '';
+        return `<fieldset style="border:1px solid #445;margin:8px 0;padding:8px"><legend style="color:#9fd6ff;padding:0 6px">${g.name||'Group'}</legend>${params.map(renderParam).join('')}</fieldset>`;
+      }).join('');
+      const rest = effect.manifest.params.filter((p:any)=>!used.has(p.id));
+      paramsDiv.innerHTML = sections + (rest.length ? `<fieldset style="border:1px solid #445;margin:8px 0;padding:8px"><legend style="color:#9fd6ff;padding:0 6px">Other</legend>${rest.map(renderParam).join('')}</fieldset>` : '') || '<div style="color:#aaa">No parameters.</div>';
+    } else {
+      paramsDiv.innerHTML = effect.manifest.params.map(renderParam).join('') || '<div style="color:#aaa">No parameters.</div>';
+    }
     paramsDiv.querySelectorAll('input[data-param]').forEach(inp=>{
       inp.addEventListener('input', ()=>{ const id=(inp as HTMLInputElement).dataset.param!; const valEl=paramsDiv.querySelector(`[data-val="${id}"]`) as HTMLElement|null; if(valEl){ const pdef=effect.manifest.params.find(x=>x.id===id); valEl.textContent=(inp as HTMLInputElement).value + (pdef?.unit? ' '+pdef.unit:'') } })
     })

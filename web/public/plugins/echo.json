@@ -38,5 +38,23 @@
       "default": 0.35,
       "step": 0.01
     }
-  ]
+  ],
+  "ui": {
+    "type": "auto",
+    "groups": [
+      {
+        "name": "Delay",
+        "parameters": [
+          "delayMs",
+          "feedback"
+        ]
+      },
+      {
+        "name": "Output",
+        "parameters": [
+          "mix"
+        ]
+      }
+    ]
+  }
 }
