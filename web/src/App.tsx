@@ -20,17 +20,18 @@ function clickSel(sel: string) { (document.querySelector(sel) as HTMLElement | n
 function openPluginManager() { const f=(window as any).__funLegacy?.openPluginManager; if (f) void f(); else clickId('btnPluginManager') }
 
 export function App() {
-  const ref = useRef<HTMLDivElement>(null)
+  const topRef = useRef<HTMLDivElement>(null)
+  const transportRef = useRef<HTMLDivElement>(null)
   const [fileAnchor, setFileAnchor] = useState<null|HTMLElement>(null)
   const [editAnchor, setEditAnchor] = useState<null|HTMLElement>(null)
   const [viewAnchor, setViewAnchor] = useState<null|HTMLElement>(null)
   const [fxAnchor, setFxAnchor] = useState<null|HTMLElement>(null)
 
   useEffect(() => {
-    const el = ref.current
-    if (!el || (el as any).__init) return
-    ;(el as any).__init = true
-    initLegacyApp(el)
+    const top = topRef.current
+    if (!top || (top as any).__init) return
+    ;(top as any).__init = true
+    initLegacyApp(top, transportRef.current)
   }, [])
 
   const closeAll = () => { setFileAnchor(null); setEditAnchor(null); setViewAnchor(null); setFxAnchor(null) }
@@ -105,8 +106,10 @@ export function App() {
       </Menu>
 
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', '& #menuBar': { display: 'none' } }}>
-        <div ref={ref} style={{ height: '100%' }} />
+        <div ref={topRef} style={{ height: '100%' }} />
       </Box>
+      <div ref={transportRef} />
+      <div className="status" id="status">Ready. 0:00.000</div>
       <PluginManagerDialog />
       <LegacyDialogs />
     </Box>

@@ -4,92 +4,15 @@ import { builtInEffects, type BuiltInEffect, type PluginManifest, type Preset } 
 import { unzip } from './zip'
 import './components/audio-ui/knob/element'
 import './components/audio-ui/css/knob.css'
+import { legacyTopTemplate, legacyTransportTemplate } from './legacy-template'
 
 type Clip = { name: string; buffer: AudioBuffer; start: number } // start in seconds
 type Track = { name: string; clips: Clip[]; gain: number; pan: number; mute: boolean; solo: boolean }
 
-export function initLegacyApp(app: HTMLElement){
+export function initLegacyApp(topEl: HTMLElement, transportEl?: HTMLElement | null){
   (window as any).__funLegacy = (window as any).__funLegacy || {};
-app.innerHTML = `
-  <div class="menu" id="menuBar">
-    <span class="menu-item" data-menu="file"><b>File</b></span>
-    <span class="menu-item" data-menu="edit"><b>Edit</b></span>
-    <span class="menu-item" data-menu="view"><b>View</b></span>
-    <span class="menu-item" data-menu="effects"><b>Effects</b></span>
-    <span class="menu-item" data-menu="generate"><b>Generate</b></span>
-    <span class="menu-item" data-menu="favorites"><b>Favorites</b></span>
-    <span class="menu-item" data-menu="options"><b>Options</b></span>
-    <span class="menu-item" data-menu="window"><b>Window</b></span>
-    <span class="menu-item" data-menu="help"><b>Help</b></span>
-  </div>
-  <div id="menuDropdown" class="menu-dropdown" style="display:none;padding:6px 10px;background:#e6e6e6;color:#111;border-bottom:1px solid #999;font-size:13px"></div>
-  <div class="toolbar">
-    <button id="newBtn">New</button>
-    <button id="importBtn">Open/Import</button>
-    <input id="fileInput" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" style="display:none" />
-    <input id="projectInput" type="file" accept=".json,application/json" style="display:none" />
-    <input id="pluginInput" type="file" accept=".json,.wasm,.js,.png,.zip,.presets,.preset,.presets.json,application/json,application/zip" multiple style="display:none" />
-    <button id="exportBtn">Save/Export WAV</button>
-    <button id="addTrackBtn">Add Track</button>
-    <span style="margin-left:8px"></span>
-    <button id="setStartBtn">Set Start</button>
-    <button id="setEndBtn">Set End</button>
-    <button id="setLoopEndBtn">Set Loop End</button>
-    <button id="trimBtn">Trim</button>
-    <span style="margin-left:8px"></span>
-    <button id="editViewBtn">Edit View</button>
-    <button id="multiViewBtn">Multitrack View</button>
-    <button id="mixerViewBtn">Mixer</button>
-    <span class="label">Fun Edit Pro (web + WASM DSP + Electron/GitHub Pages)</span>
-  </div>
-  <div class="main">
-    <div class="panel files">
-      <div class="label">Tracks</div>
-      <div id="trackList"></div>
-    </div>
-    <div class="editor">
-      <div class="panel wave">
-        <div class="label" id="viewLabel">Multitrack View (WASM DSP)</div>
-        <div id="waveSurfer" style="display:none;height:220px;background:#12203a"></div>
-        <canvas id="waveCanvas"></canvas>
-        <div id="mixerView" style="display:none;height:100%;overflow:auto;padding:10px;background:#141a22"></div>
-      </div>
-      <div class="panel">
-        <div class="label">Selection / Markers</div>
-        <div id="selection">Start: 0:00.000  End: 0:00.000  Loop End: 0:00.000</div>
-      </div>
-    </div>
-  </div>
-  <div class="transport" id="bottomBar" style="display:flex;align-items:center;gap:8px;min-height:52px">
-    <button id="rewBtn" style="min-width:44px;height:34px">|&lt;</button>
-    <button id="playBtn2" style="min-width:56px;height:34px">Play</button>
-    <button id="pauseBtn" style="min-width:56px;height:34px">Pause</button>
-    <button id="stopBtn2" style="min-width:56px;height:34px">Stop</button>
-    <button id="recordBtn" style="min-width:64px;height:34px">Record</button>
-    <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="loopChk" /> Loop</label>
-    <span id="time">0:00.000</span>
-    <span id="markerReadout" style="margin-left:12px;font-size:12px"></span>
-    <span style="margin-left:auto;font-size:11px;color:#9fb0c7;display:flex;align-items:center;gap:10px">Master <audio-ui-knob id="masterKnob" value="100" min="0" max="150" step="1" size="sm"></audio-ui-knob></span>
-    <span style="font-size:11px;color:#9fb0c7">L/R</span>
-    <div style="width:120px;height:10px;background:#0b0f14;border:1px solid #445"><div id="meterL" style="height:4px;width:0%;background:#2ecc71"></div><div id="meterR" style="height:4px;width:0%;background:#2ecc71;margin-top:2px"></div></div>
-  </div>
-  <div id="ctxMenu" style="display:none;position:fixed;z-index:999;background:#1f1f1f;color:#eee;border:1px solid #555;min-width:200px;font-size:13px;box-shadow:2px 2px 10px rgba(0,0,0,.6)"></div>
-  <div id="eqGraphModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1001;align-items:center;justify-content:center">
-    <div style="width:min(760px,96vw);background:#1b1f27;color:#eee;border:1px solid #667;padding:12px;font:13px Tahoma,sans-serif">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Spectrum EQ / Spectrograph</b><button id="eqGraphClose">X</button></div>
-      <canvas id="eqGraphCanvas" width="720" height="280" style="width:100%;max-width:720px;background:#111;border:1px solid #555;display:block;margin:0 auto"></canvas>
-      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <label>LF <input id="eqLf" type="range" min="-18" max="18" value="0"></label>
-        <label>LMF <input id="eqLmf" type="range" min="-18" max="18" value="0"></label>
-        <label>HMF <input id="eqHmf" type="range" min="-18" max="18" value="0"></label>
-        <label>HF <input id="eqHf" type="range" min="-18" max="18" value="0"></label>
-        <button id="eqGraphApply">Apply 3-Band EQ</button>
-      </div>
-      <div style="margin-top:6px;color:#aaa;font-size:11px">Drag points on the line to shape EQ (basic). Use Apply to render to selected clip.</div>
-    </div>
-  </div>
-    <div class="status" id="status">Ready. 0:00.000</div>
-`
+  topEl.innerHTML = legacyTopTemplate;
+  if (transportEl) transportEl.innerHTML = legacyTransportTemplate;
 
 const statusEl = document.getElementById('status')!
 const trackList = document.getElementById('trackList')!
