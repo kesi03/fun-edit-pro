@@ -745,7 +745,7 @@ async function syncWaveSurfer(){
     wsClipName = clip.name + ':' + clip.buffer.length
   }
 }
-const viewLabel = ()=>{ const el=document.getElementById('viewLabel'); if(el) el.textContent = viewMode==='multitrack' ? 'Multitrack View (WASM DSP)' : (viewMode==='mixer' ? 'Mixer View (Channels + Master)' : 'Edit View (waveform)'); const sp=document.getElementById('selectionPanel') as HTMLElement|null; if(sp) sp.style.display = viewMode==='mixer' ? 'none' : ''; const wave=document.querySelector('.wave') as HTMLElement|null; if(wave) { wave.style.minHeight = viewMode==='mixer' ? '72vh' : '260px'; } void syncWaveSurfer() }
+const viewLabel = ()=>{ const el=document.getElementById('viewLabel'); if(el) el.textContent = viewMode==='multitrack' ? 'Multitrack View (WASM DSP)' : (viewMode==='mixer' ? 'Mixer View (Channels + Master)' : 'Edit View (waveform)'); const sp=document.getElementById('selectionPanel') as HTMLElement|null; if(sp) sp.style.display = viewMode==='mixer' ? 'none' : ''; const wave=document.querySelector('.wave') as HTMLElement|null; if(wave) { wave.style.minHeight = viewMode==='mixer' ? '0' : '260px'; wave.style.flex = '1 1 auto'; } void syncWaveSurfer() }
 document.getElementById('editViewBtn')!.addEventListener('click', ()=>{ viewMode='edit'; viewLabel(); draw() })
 document.getElementById('multiViewBtn')!.addEventListener('click', ()=>{ viewMode='multitrack'; viewLabel(); draw() })
 document.getElementById('mixerViewBtn')!.addEventListener('click', ()=>{ viewMode='mixer'; viewLabel(); draw() })
