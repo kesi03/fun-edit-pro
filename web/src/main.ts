@@ -631,7 +631,7 @@ function renderMixer(){
   const masterPanText = masterPan===0 ? 'PAN C' : (masterPan<0 ? `PAN L ${Math.abs(Math.round(masterPan*100))}` : `PAN R ${Math.round(masterPan*100)}`);
   const masterPanA = masterPan*135;
   const master = `
-    <div style="width:240px;min-width:240px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
+    <div tabindex="0" data-masterfocus="1" style="width:240px;min-width:240px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden;outline:${mixerFocus==='master'?'2px solid #7ec8ff':'none'}">
       <div style="background:#d65f5f;padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">MASTER</div>
       ${sec('m-input','INPUT',`<div style="font-size:10px;font-weight:700;margin-bottom:4px">Master Output</div>
         <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${Math.round(masterGain*100)}%</span></div>
@@ -722,7 +722,8 @@ function renderMixer(){
   el.querySelectorAll('[data-mix="pan"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
   el.querySelectorAll('[data-mix="mute"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].mute=!tracks[i].mute; renderMixer(); refreshList(); draw(); }));
   el.querySelectorAll('[data-mix="solo"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].solo=!tracks[i].solo; renderMixer(); refreshList(); draw(); }));
-  el.querySelectorAll('[data-trackindex]').forEach(ch=>{ ch.addEventListener('click', ()=>{ selectedTrack=Number((ch as HTMLElement).dataset.trackindex); refreshList(); renderMixer(); }); ch.addEventListener('focus', ()=>{ selectedTrack=Number((ch as HTMLElement).dataset.trackindex); }); });
+  el.querySelectorAll('[data-trackindex]').forEach(ch=>{ ch.addEventListener('click', ()=>{ mixerFocus='track'; selectedTrack=Number((ch as HTMLElement).dataset.trackindex); refreshList(); renderMixer(); }); ch.addEventListener('focus', ()=>{ mixerFocus='track'; selectedTrack=Number((ch as HTMLElement).dataset.trackindex); }); });
+  el.querySelectorAll('[data-masterfocus]').forEach(ch=>{ ch.addEventListener('click', ()=>{ mixerFocus='master'; renderMixer(); }); ch.addEventListener('focus', ()=>{ mixerFocus='master'; }); });
   el.querySelectorAll('[data-mix="master"]').forEach(m=>m.addEventListener('input', ()=>{ masterGain=parseFloat((m as HTMLInputElement).value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }));
   el.querySelectorAll('[data-mix="mastergainknob"]').forEach(inp=>{ const h=(e:any)=>{ const v=Number(e?.detail?.value ?? (inp as any).value ?? 100); masterGain=Math.max(0,Math.min(1.5,v/100)); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
   el.querySelectorAll('[data-mix="masterfader"]').forEach(inp=>inp.addEventListener('input', ()=>{ masterGain=parseFloat((inp as HTMLInputElement).value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }));
@@ -798,6 +799,7 @@ let assignFxTarget: {kind:'return'; index:number} | {kind:'trackInsert'; track:n
 const fxParamState: Record<string, number|string|boolean> = {};
 const fxKey = (scope:string, fxId:string, param:string)=>`${scope}|${fxId}|${param}`;
 let activeFxScope: string = 'master';
+let mixerFocus: 'track' | 'master' = 'track';
 const mixerCollapsed: Record<string, boolean> = {}
 const trackSends: Record<number, {level:number;pre:boolean;active:boolean}[]> = {}
 function ensureSends(i:number){ if(!trackSends[i]) trackSends[i]=Array.from({length:8},()=>({level:0,pre:true,active:false})); while(trackSends[i].length<8) trackSends[i].push({level:0,pre:true,active:false}); return trackSends[i]; }
@@ -1262,12 +1264,16 @@ window.addEventListener('keydown', (e)=>{
   const tag=(e.target as HTMLElement)?.tagName?.toLowerCase();
   if(viewMode==='mixer' && tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !e.ctrlKey && !e.metaKey && !e.altKey){
     if(e.key==='ArrowUp' || e.key==='ArrowDown'){
+      const dir = e.key==='ArrowUp' ? 0.02 : -0.02;
+      if(mixerFocus==='master'){ masterGain = Math.max(0, Math.min(1.5, +(masterGain + dir).toFixed(3))); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); renderMixer(); e.preventDefault(); return; }
       const i = selectedTrack;
-      if(tracks[i]){ const dir = e.key==='ArrowUp' ? 0.02 : -0.02; tracks[i].gain = Math.max(0, Math.min(1.5, +(tracks[i].gain + dir).toFixed(3))); renderMixer(); refreshList(); draw(); e.preventDefault(); return; }
+      if(tracks[i]){ tracks[i].gain = Math.max(0, Math.min(1.5, +(tracks[i].gain + dir).toFixed(3))); renderMixer(); refreshList(); draw(); e.preventDefault(); return; }
     }
     if(e.key==='ArrowLeft' || e.key==='ArrowRight'){
+      const dir = e.key==='ArrowRight' ? 0.02 : -0.02;
+      if(mixerFocus==='master'){ masterPan = Math.max(-1, Math.min(1, +(masterPan + dir).toFixed(3))); renderMixer(); e.preventDefault(); return; }
       const i = selectedTrack;
-      if(tracks[i]){ const dir = e.key==='ArrowRight' ? 0.02 : -0.02; tracks[i].pan = Math.max(-1, Math.min(1, +(tracks[i].pan + dir).toFixed(3))); renderMixer(); refreshList(); draw(); e.preventDefault(); return; }
+      if(tracks[i]){ tracks[i].pan = Math.max(-1, Math.min(1, +(tracks[i].pan + dir).toFixed(3))); renderMixer(); refreshList(); draw(); e.preventDefault(); return; }
     }
   }
   if(tag==='input' || tag==='textarea' || tag==='select') return;
