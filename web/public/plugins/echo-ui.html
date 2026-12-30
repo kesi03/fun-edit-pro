@@ -20,11 +20,10 @@ function setValues(values){
 }
 ids.forEach(id=>{
   const el=document.getElementById(id);
-  el.addEventListener('input', ()=>{ document.getElementById(id+'V').textContent=el.value; parent.postMessage({type:'fun:setParam', id, value:Number(el.value)}, '*'); });
+  el.addEventListener('input', ()=>{ document.getElementById(id+'V').textContent=el.value; window.fun?.setParam(id, Number(el.value)); });
 });
-window.addEventListener('message', (ev)=>{
-  const d=ev.data||{};
-  if(d.type==='fun:ready' || d.type==='fun:values' || d.type==='fun:params') setValues(d.values||{});
+window.addEventListener('load', async ()=>{
+  await window.fun?.ready;
+  window.fun?.onValues(setValues);
 });
-parent.postMessage({type:'fun:getValues'}, '*');
 </script></body></html>

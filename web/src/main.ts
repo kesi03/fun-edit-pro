@@ -1188,7 +1188,25 @@ function showEffectDialog(effect: BuiltInEffect){
     wrap.innerHTML = `<div style="margin:6px 0;color:#9fd6ff;font-size:12px">Custom Plugin UI (sandboxed)</div><iframe id="fxPluginFrame" sandbox="allow-scripts" style="width:100%;height:280px;border:1px solid #556;background:#111"></iframe>`;
     paramsDiv.insertAdjacentElement('beforebegin', wrap);
     pluginFrame = wrap.querySelector('#fxPluginFrame') as HTMLIFrameElement;
-    pluginFrame.srcdoc = uiHtml;
+    const shim = `<script>(function(){
+      const listeners={ready:[],values:[]};
+      window.fun={
+        params:[], values:{}, manifest:null, theme:null,
+        ready:new Promise((resolve)=>{ listeners._readyResolve=resolve; }),
+        setParam:(id,value)=>parent.postMessage({type:'fun:setParam',id,value},'*'),
+        set:(id,value)=>parent.postMessage({type:'fun:setParam',id,value},'*'),
+        getValues:()=>parent.postMessage({type:'fun:getValues'},'*'),
+        onValues:(cb)=>{ listeners.values.push(cb); if(window.fun.values) cb(window.fun.values); },
+        onReady:(cb)=>{ listeners.ready.push(cb); }
+      };
+      window.addEventListener('message',(ev)=>{
+        const d=ev.data||{};
+        if(d.type==='fun:ready'){ window.fun.params=d.params||[]; window.fun.values=d.values||{}; window.fun.manifest=d.manifest||null; window.fun.theme=d.theme||null; listeners.ready.forEach(fn=>fn(window.fun)); listeners._readyResolve&&listeners._readyResolve(window.fun); }
+        if(d.type==='fun:values'){ window.fun.values=d.values||{}; listeners.values.forEach(fn=>fn(window.fun.values)); }
+      });
+      parent.postMessage({type:'fun:getValues'},'*');
+    })();</script>`;
+    pluginFrame.srcdoc = uiHtml.includes('<head>') ? uiHtml.replace('<head>', '<head>'+shim) : (shim + uiHtml);
     pluginFrame.addEventListener('load', ()=>{
       postToPlugin({ type:'fun:ready', manifest: effect.manifest, params: effect.manifest.params, values: collect(), theme:{ bg:'#1f252d', fg:'#eee', accent:'#4f83cc' } });
       postValues();
