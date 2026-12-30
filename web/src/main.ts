@@ -409,31 +409,82 @@ document.getElementById('rewBtn')!.addEventListener('click', ()=>{ pausedAt=0; s
 function renderMixer(){
   const el=document.getElementById('mixerView') as HTMLDivElement;
   if(!el) return;
-  const strips = tracks.map((t,i)=>`
-    <div style="width:120px;min-width:120px;background:#1c2430;border:1px solid #44566f;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:8px;align-items:center">
-      <div style="font-weight:600;font-size:12px;color:#dce8f7;text-align:center">${i+1}. ${t.name}</div>
-      <div style="font-size:11px;color:#9fb0c7">Pan</div>
-      <input data-mix="pan" data-i="${i}" type="range" min="-1" max="1" step="0.01" value="${t.pan}" style="width:90px">
-      <div style="font-size:11px;color:#9fb0c7">Vol</div>
-      <input data-mix="gain" data-i="${i}" type="range" min="0" max="1.5" step="0.01" value="${t.gain}" style="writing-mode:vertical-lr;direction:rtl;height:140px;width:24px">
-      <div style="font-size:11px;color:#9fffb3">${Math.round(t.gain*100)}%</div>
-      <div style="display:flex;gap:6px">
-        <button data-mix="mute" data-i="${i}" style="padding:4px 6px;background:${t.mute?'#7a3a3a':'#2f3d52'}">M</button>
-        <button data-mix="solo" data-i="${i}" style="padding:4px 6px;background:${t.solo?'#7a6a2a':'#2f3d52'}">S</button>
+  const colors=['#7fb0d8','#7fbf8e','#d9c35c','#e8a15a','#c89bd8','#8fd3d1'];
+  const strips = tracks.map((t,i)=>{
+    const color=colors[i%colors.length];
+    const panText = t.pan===0 ? 'PAN C' : (t.pan<0 ? `PAN L ${Math.abs(Math.round(t.pan*100))}` : `PAN R ${Math.round(t.pan*100)}`);
+    const panA = t.pan*135;
+    return `
+    <div style="width:150px;min-width:150px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
+      <div style="background:${color};padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">INPUT / CHANNEL</div>
+      <div style="padding:6px;border-bottom:1px solid #888;background:#d2d4d5">
+        <div style="font-size:10px;font-weight:700;margin-bottom:4px">${i+1}. ${t.name}</div>
+        <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${t.gain.toFixed(2)}</span></div>
+        <input data-mix="gain" data-i="${i}" type="range" min="0" max="1.5" step="0.01" value="${t.gain}" style="width:100%">
       </div>
-      <div style="width:100%;height:10px;background:#0b0f14;border:1px solid #445"><div style="height:100%;width:${Math.min(100,Math.round(t.gain*66))}%;background:linear-gradient(90deg,#2ecc71,#f1c40f,#e74c3c)"></div></div>
-    </div>`).join('');
-  const master = `
-    <div style="width:140px;min-width:140px;background:#202833;border:2px solid #7a8ea8;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:8px;align-items:center">
-      <div style="font-weight:700;font-size:12px;color:#fff;text-align:center">MASTER</div>
-      <div style="font-size:11px;color:#9fb0c7">Output</div>
-      <input data-mix="master" type="range" min="0" max="1.5" step="0.01" value="${masterGain}" style="writing-mode:vertical-lr;direction:rtl;height:160px;width:28px">
-      <div style="font-size:11px;color:#9fffb3">${Math.round(masterGain*100)}%</div>
-      <div style="width:100%;height:10px;background:#0b0f14;border:1px solid #556"><div style="height:100%;width:${Math.min(100,Math.round(masterGain*66))}%;background:linear-gradient(90deg,#2ecc71,#f1c40f,#e74c3c)"></div></div>
+      <div style="padding:6px;border-bottom:1px solid #888;background:#c5c8c9">
+        <div style="font-size:10px;font-weight:700;margin-bottom:6px">FX SENDS</div>
+        ${[1,2,3,4].map(n=>`<div style="display:flex;align-items:center;justify-content:space-between;font-size:9px;margin-bottom:4px"><span>${n}</span><input type="range" min="0" max="1" step="0.01" value="0" style="width:78px"><span>PRE</span></div>`).join('')}
+      </div>
+      <div style="padding:6px;border-bottom:1px solid #888;background:#bfc2c3">
+        <div style="font-size:10px;font-weight:700;margin-bottom:6px">INSERTS</div>
+        <div style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px">+ Add effect</div>
+        <div style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px">+ Add effect</div>
+      </div>
+      <div style="margin-top:auto;padding:8px 6px;background:#aeb1b3;display:flex;flex-direction:column;align-items:center;gap:8px">
+        <div style="font-size:10px;font-weight:700">${panText}</div>
+        <div style="position:relative;width:72px;height:54px">
+          ${[-5,-4,-3,-2,-1,0,1,2,3,4,5].map(n=>{ const tAng=n*27*Math.PI/180; const x=33+28*Math.sin(tAng); const y=28-26*Math.cos(tAng); const lit=n===0 || (n*t.pan*5>0 && Math.abs(n)<=Math.abs(t.pan*5)); return `<div style="position:absolute;left:${x}px;top:${y}px;width:5px;height:5px;border-radius:50%;background:${lit?(n===0?'#3b5':'#fc2'):'#666'};border:1px solid #333"></div>`; }).join('')}
+          <div style="position:absolute;left:20px;top:14px;width:32px;height:32px;border-radius:50%;background:#444;border:3px solid #222;box-sizing:border-box;transform:rotate(${panA}deg);display:flex;justify-content:center"><div style="width:3px;height:10px;background:#fff"></div></div>
+        </div>
+        <input data-mix="pan" data-i="${i}" type="range" min="-1" max="1" step="0.01" value="${t.pan}" style="width:100%">
+        <div style="display:flex;gap:6px">
+          <button data-mix="mute" data-i="${i}" style="padding:4px 8px;background:${t.mute?'#f26d6d':'#e4e5e5'};font-weight:700">MUTE</button>
+          <button data-mix="solo" data-i="${i}" style="padding:4px 8px;background:${t.solo?'#6fd68a':'#e4e5e5'};font-weight:700">SOLO</button>
+        </div>
+        <div style="display:flex;gap:12px;height:190px;align-items:stretch">
+          <div style="width:10px;background:linear-gradient(#111 ${Math.max(0,100-Math.round(t.gain*66))}%,#e44 ${Math.max(0,100-Math.round(t.gain*66))}%,#ec3 45%,#3b5 60%);border:1px solid #333"></div>
+          <div style="width:34px;position:relative"><div style="position:absolute;left:15px;width:4px;height:100%;background:#222"></div><div style="position:absolute;left:4px;width:26px;height:38px;top:${Math.round((1.5-t.gain)/1.5*150)}px;background:#ddd;border:1px solid #111;border-radius:3px;box-shadow:0 3px 5px #0008"></div></div>
+        </div>
+        <div style="font-size:10px">${( (t.gain-1)*12 ).toFixed(1)} dB</div>
+        <div style="font-size:9px;font-weight:700;text-align:center">OUTPUT TO<br><span style="display:inline-block;margin-top:4px;padding:3px 8px;background:#eee;border:1px solid #888">Master</span></div>
+      </div>
+      <div style="text-align:center;padding:8px 0;background:${color};border-top:4px solid ${selectedTrack===i?'#d22':color};font-size:12px;font-weight:700">${t.name}</div>
     </div>`;
-  el.innerHTML = `<div style="display:flex;gap:10px;align-items:stretch;min-height:320px">${strips}${master}</div>`;
+  }).join('');
+
+  const master = `
+    <div style="width:180px;min-width:180px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
+      <div style="background:#d65f5f;padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">MASTER</div>
+      <div style="padding:8px;border-bottom:1px solid #888;background:#c8cbcd">
+        <div style="font-size:10px;font-weight:700;margin-bottom:6px">COMPRESSOR</div>
+        <div style="display:flex;justify-content:space-around;font-size:9px;font-weight:700"><span>THRESH</span><span>RATIO</span></div>
+        <div style="display:flex;justify-content:space-around;margin-top:6px"><div style="width:28px;height:28px;border-radius:50%;background:#555;border:3px solid #333"></div><div style="width:28px;height:28px;border-radius:50%;background:#555;border:3px solid #333"></div></div>
+      </div>
+      <div style="padding:8px;border-bottom:1px solid #888;background:#bfc2c3">
+        <div style="font-size:10px;font-weight:700;margin-bottom:6px">FX RETURNS</div>
+        ${[1,2,3,4].map(n=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px"><span style="width:10px">${n}</span><div style="flex:1;background:#e7e7e7;border:1px solid #888;padding:3px">Return ${n}</div><div style="width:18px;height:18px;border-radius:50%;background:#555;border:2px solid #333"></div></div>`).join('')}
+      </div>
+      <div style="margin-top:auto;padding:10px 8px;background:#9ea2a5;display:flex;flex-direction:column;align-items:center;gap:8px">
+        <div style="font-size:10px;font-weight:700">PAN C</div>
+        <div style="width:34px;height:34px;border-radius:50%;background:#444;border:3px solid #222"></div>
+        <div style="display:flex;gap:6px">
+          <button style="padding:4px 8px;background:#e4e5e5;font-weight:700">DIM</button>
+          <button style="padding:4px 8px;background:#e4e5e5;font-weight:700">MUTE</button>
+        </div>
+        <div style="display:flex;gap:14px;height:210px;align-items:stretch">
+          <div style="width:10px;background:linear-gradient(#111 ${Math.max(0,100-Math.round(masterGain*66))}%,#e44 ${Math.max(0,100-Math.round(masterGain*66))}%,#ec3 45%,#3b5 60%);border:1px solid #333"></div>
+          <div style="width:36px;position:relative"><div style="position:absolute;left:16px;width:4px;height:100%;background:#222"></div><div style="position:absolute;left:4px;width:28px;height:44px;top:${Math.round((1.5-masterGain)/1.5*160)}px;background:#c33;border:1px solid #111;border-radius:3px;box-shadow:0 3px 5px #0008"></div></div>
+        </div>
+        <div style="font-size:10px">${((masterGain-1)*12).toFixed(1)} dB</div>
+        <input data-mix="master" type="range" min="0" max="1.5" step="0.01" value="${masterGain}" style="width:100%">
+        <div style="font-size:9px;font-weight:700">OUTPUT: Stereo Out</div>
+      </div>
+      <div style="text-align:center;padding:8px 0;background:#d65f5f;border-top:4px solid #d65f5f;font-size:12px;font-weight:700">MASTER</div>
+    </div>`;
+  el.innerHTML = `<div style="display:flex;gap:8px;align-items:stretch;min-height:520px;overflow:auto;padding-bottom:8px">${strips}${master}</div>`;
   el.querySelectorAll('[data-mix="gain"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].gain=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
-  el.querySelectorAll('[data-mix="pan"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); refreshList(); }));
+  el.querySelectorAll('[data-mix="pan"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
   el.querySelectorAll('[data-mix="mute"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].mute=!tracks[i].mute; renderMixer(); refreshList(); draw(); }));
   el.querySelectorAll('[data-mix="solo"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].solo=!tracks[i].solo; renderMixer(); refreshList(); draw(); }));
   const m = el.querySelector('[data-mix="master"]') as HTMLInputElement|null;
