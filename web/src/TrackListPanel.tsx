@@ -59,6 +59,7 @@ export function TrackListPanel() {
   const content = (
     <Stack spacing={1}>
       {tracks.map((t:any,i:number)=>{
+        if (t?.kind === 'group' || t?.kind === 'parallel' || t?.busId) return null
         const accent = trackColors[i % trackColors.length]
         return (
           <Card key={i} elevation={3} onClick={()=>{ actions.selectTrack(i); refresh() }} sx={{ bgcolor: t.mute ? '#8a8d8f' : '#b8bbbc', color:'#111', border: i===selectedTrack ? '2px solid #d22' : '1px solid #777', '& .MuiTypography-root':{ color:'#111' } }}>
