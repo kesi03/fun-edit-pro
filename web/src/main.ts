@@ -1315,7 +1315,10 @@ async function openPluginManager(){
     list.querySelectorAll('[data-plugsrc]').forEach(btn=>btn.addEventListener('click', ()=>{ activeSource=(btn as HTMLElement).dataset.plugsrc||'All'; void render(); }));
     list.querySelectorAll('[data-plugcat]').forEach(btn=>btn.addEventListener('click', ()=>{ activeCat=(btn as HTMLElement).dataset.plugcat||'All'; void render(); }));
     list.querySelectorAll('[data-delplugin]').forEach(btn=>btn.addEventListener('click', async()=>{
-      const id=(btn as HTMLElement).dataset.delplugin!; await deletePluginSlot(id);
+      const id=(btn as HTMLElement).dataset.delplugin!;
+      const name = loadedPlugins.find(p=>p.manifest.id===id)?.manifest.name || id;
+      if(!confirm(`Remove plugin "${name}" (${id})? This removes the saved plugin slot.`)) return;
+      await deletePluginSlot(id);
       const i=loadedPlugins.findIndex(p=>p.manifest.id===id); if(i>=0) loadedPlugins.splice(i,1);
       const j=loadedWasmPlugins.findIndex(p=>p.manifest.id===id); if(j>=0) loadedWasmPlugins.splice(j,1);
       await render(); statusEl.textContent = `Removed plugin slot: ${id}`;
