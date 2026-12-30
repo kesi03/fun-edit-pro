@@ -480,29 +480,35 @@ function renderMixer(){
       <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${Math.round(t.gain*100)}%</span></div>
       <div style="display:flex;justify-content:center;padding:4px 0"><audio-ui-knob data-mix="gainknob" data-i="${i}" value="${Math.round(t.gain*100)}" min="0" max="150" step="1" size="sm"></audio-ui-knob></div>`;
     return `
-    <div style="width:210px;min-width:210px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
+    <div style="width:240px;min-width:240px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:${color};padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">CHANNEL</div>
       ${sec(`t${i}-input`,'INPUT',inputSec,'#d2d4d5')}
       ${sec(`t${i}-dyn`,'DYNAMICS',`
-        <div style="font-size:9px;font-weight:700;margin-bottom:4px;color:#333">COMPRESSOR</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;justify-items:center;align-items:start">
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="thresholdDb" value="-18" min="-60" max="0" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>THRESH</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="ratio" value="4" min="1" max="20" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>RATIO</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>MAKEUP</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.hardlimit" data-param="thresholdDb" value="-1" min="-60" max="0" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>LIMIT</div></div>
+        <div style="font-size:9px;font-weight:700;margin-bottom:6px;color:#333">COMPRESSOR</div>
+        <svg viewBox="0 0 180 82" style="display:block;width:100%;max-width:180px;height:82px;margin:0 auto 8px;background:#f3ead0;border:2px solid #555;border-radius:4px;box-sizing:border-box">
+          <path d="M25 56 Q90 8 155 56" fill="none" stroke="#333" stroke-width="2"></path>
+          <g font-size="9" font-weight="700" text-anchor="middle" fill="#111"><text x="22" y="47">0</text><text x="47" y="32">4</text><text x="72" y="25">8</text><text x="108" y="25">12</text><text x="133" y="32">16</text><text x="158" y="47">20</text><text x="90" y="68">dB GR</text></g>
+          <line x1="90" y1="76" x2="58" y2="40" stroke="#c22" stroke-width="2"></line>
+          <circle cx="90" cy="76" r="6" fill="#222"></circle>
+        </svg>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;justify-items:center;align-items:start;padding:2px 4px">
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="thresholdDb" value="-18" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="ratio" value="4" min="1" max="20" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">RATIO</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">MAKEUP</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.hardlimit" data-param="thresholdDb" value="-1" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">LIMIT</div></div>
         </div>
-        <div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap">
-          <button data-openfx="cep.compressor" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">COMP</button>
-          <button data-openfx="cep.hardlimit" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LIMIT</button>
+        <div style="display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap">
+          <button data-openfx="cep.compressor" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">COMP</button>
+          <button data-openfx="cep.hardlimit" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LIMIT</button>
         </div>
-        <div style="font-size:9px;font-weight:700;margin:8px 0 4px;color:#333">GATE / EXPANDER</div>
-        <div style="display:flex;gap:8px;justify-content:space-around;align-items:flex-start">
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.noisegate" data-param="thresholdDb" value="-40" min="-90" max="0" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>THRESH</div></div>
-          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.noise_reduction" data-param="attenDb" value="-20" min="-60" max="0" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>RANGE</div></div>
+        <div style="font-size:9px;font-weight:700;margin:10px 0 6px;color:#333">GATE / EXPANDER</div>
+        <div style="display:flex;gap:14px;justify-content:space-around;align-items:flex-start;padding:2px 4px">
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noisegate" data-param="thresholdDb" value="-40" min="-90" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noise_reduction" data-param="attenDb" value="-20" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">RANGE</div></div>
         </div>
-        <div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap">
-          <button data-openfx="cep.noisegate" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">GATE</button>
-          <button data-openfx="cep.noise_reduction" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">DENOISE</button>
+        <div style="display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap">
+          <button data-openfx="cep.noisegate" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">GATE</button>
+          <button data-openfx="cep.noise_reduction" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">DENOISE</button>
         </div>`, '#d7d9da')}
       ${sec(`t${i}-eq`,'EQ',`
         <button data-eqgraph="1" style="display:block;margin:0 auto 6px;background:#111;color:#9f9;padding:2px 8px;border:1px solid #555;font-size:9px">EQ GRAPH</button>
@@ -547,7 +553,13 @@ function renderMixer(){
   const master = `
     <div style="width:180px;min-width:180px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:#d65f5f;padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">MASTER</div>
-      ${sec('m-comp','COMPRESSOR',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;justify-items:center">
+      ${sec('m-comp','COMPRESSOR',`<svg viewBox="0 0 180 82" style="display:block;width:100%;max-width:180px;height:82px;margin:0 auto 8px;background:#f3ead0;border:2px solid #555;border-radius:4px;box-sizing:border-box">
+          <path d="M25 56 Q90 8 155 56" fill="none" stroke="#333" stroke-width="2"></path>
+          <g font-size="9" font-weight="700" text-anchor="middle" fill="#111"><text x="22" y="47">0</text><text x="47" y="32">4</text><text x="72" y="25">8</text><text x="108" y="25">12</text><text x="133" y="32">16</text><text x="158" y="47">20</text><text x="90" y="68">dB GR</text></g>
+          <line x1="90" y1="76" x2="58" y2="40" stroke="#c22" stroke-width="2"></line>
+          <circle cx="90" cy="76" r="6" fill="#222"></circle>
+        </svg>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;justify-items:center">
         <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="thresholdDb" value="-18" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>THRESH</div></div>
         <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="ratio" value="4" min="1" max="20" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>RATIO</div></div>
         <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>MAKEUP</div></div>
