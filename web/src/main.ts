@@ -532,8 +532,8 @@ function renderMixer(){
       <span style="width:12px;font-weight:700;color:#222">${n+1}</span>
       <audio-ui-knob data-send="level" data-i="${i}" data-n="${n}" value="${Math.round(s.level*100)}" min="0" max="100" step="1" size="sm"></audio-ui-knob>
       <div style="display:flex;gap:4px;justify-content:center;margin-left:auto">
-        <button data-send="pre" data-i="${i}" data-n="${n}" style="padding:3px 6px;font-size:8px;line-height:1.1;background:${s.pre?'#d8b84a':'#cfd2d4'};color:#222;font-weight:700;min-width:34px;border:1px solid #777">PRE</button>
-        <button data-send="active" data-i="${i}" data-n="${n}" style="padding:3px 6px;font-size:8px;line-height:1.1;background:${s.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:34px;border:1px solid #777">ACT</button>
+        <button data-send="pre" data-i="${i}" data-n="${n}" style="padding:4px 8px;font-size:9px;line-height:1.1;background:${s.pre?'#d8b84a':'#cfd2d4'};color:#222;font-weight:700;min-width:40px;border:1px solid #777">PRE</button>
+        <button data-send="active" data-i="${i}" data-n="${n}" style="padding:4px 8px;font-size:9px;line-height:1.1;background:${s.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:40px;border:1px solid #777">ACT</button>
       </div>
     </div>`;
     const sends = `<div style="display:flex;flex-direction:column;gap:2px">${sendsState.map((s,n)=>sendCell(s,n)).join('')}</div>`;
@@ -667,10 +667,10 @@ function renderMixer(){
           <span style="width:12px;font-weight:700;color:#222">${n+1}</span>
           <audio-ui-knob data-returnlevel="${n}" value="${Math.round((r.level??0.8)*100)}" min="0" max="100" step="1" size="sm"></audio-ui-knob>
           <div style="display:flex;flex-direction:column;gap:2px;justify-content:center;margin-left:auto;min-width:72px">
-            <button data-returnfx="${n}" title="${label}" style="padding:3px 6px;font-size:8px;line-height:1.1;background:${fx?'#7ec8ff':'#d8d8d8'};color:#111;font-weight:700;min-width:72px;max-width:90px;border:1px solid #777;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fx?(fx.manifest?.name||fx.name||'FX'):'FX'}</button>
+            <button data-returnfx="${n}" title="${label}" style="padding:4px 8px;font-size:9px;line-height:1.1;background:${fx?'#7ec8ff':'#d8d8d8'};color:#111;font-weight:700;min-width:78px;max-width:100px;border:1px solid #777;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fx?(fx.manifest?.name||fx.name||'FX'):'FX'}</button>
             <div style="display:flex;gap:4px">
-              <button data-returnassign="${n}" title="Assign effect" style="padding:3px 6px;font-size:8px;line-height:1.1;background:#d0d0d0;color:#222;font-weight:700;min-width:34px;border:1px solid #777">SET</button>
-              <button data-returnact="${n}" style="padding:3px 6px;font-size:8px;line-height:1.1;background:${r.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:34px;border:1px solid #777">ACT</button>
+              <button data-returnassign="${n}" title="Assign effect" style="padding:4px 8px;font-size:9px;line-height:1.1;background:#d0d0d0;color:#222;font-weight:700;min-width:40px;border:1px solid #777">SET</button>
+              <button data-returnact="${n}" style="padding:4px 8px;font-size:9px;line-height:1.1;background:${r.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:40px;border:1px solid #777">ACT</button>
             </div>
           </div>
         </div>`; }).join('')}</div>`,'#c5c8c9')}
