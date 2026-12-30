@@ -107,5 +107,11 @@ export const builtInEffects: BuiltInEffect[] = [
   { manifest: { id:'cep.noise_reduction', name:'Noise Reduction (simple gate)', version:'1.0.0', category:'Noise Reduction', description:'Simple noise reduction using threshold gate (preview-quality).', params:[{id:'thresholdDb',name:'Threshold',type:'float',min:-90,max:0,default:-45,unit:'dB'},{id:'attenDb',name:'Attenuation',type:'float',min:-60,max:0,default:-20,unit:'dB'}], entry:{process:'process',abi:'builtin'} },
     presets: [{name:'Light',values:{thresholdDb:-55,attenDb:-12}},{name:'Medium',values:{thresholdDb:-45,attenDb:-24}}],
     process(chs,p){ const th=dbToGain(Number(p.thresholdDb??-45)); const att=dbToGain(Number(p.attenDb??-20)); for(const d of chs){ for(let i=0;i<d.length;i++){ if(Math.abs(d[i])<th) d[i]*=att; } } } },
+  { manifest: { id:'cep.stereowidener', name:'Stereo Widener', version:'1.0.0', category:'Stereo', description:'Widen or narrow stereo image.', params:[{id:'width',name:'Width',type:'float',min:0,max:2,default:1.2,step:0.01}], entry:{process:'process',abi:'builtin'} },
+    presets: [{name:'Narrow',values:{width:0.5}},{name:'Normal',values:{width:1.0}},{name:'Wide',values:{width:1.4}}],
+    process(chs,p){ if(chs.length<2) return; const w=Number(p.width??1.2); const l=chs[0], r=chs[1]; for(let i=0;i<l.length;i++){ const mid=(l[i]+r[i])*0.5; const side=(l[i]-r[i])*0.5*w; l[i]=mid+side; r[i]=mid-side; } } },
+  { manifest: { id:'cep.bitcrusher', name:'Bitcrusher', version:'1.0.0', category:'Distortion', description:'Lo-fi bit depth and sample rate reduction.', params:[{id:'bits',name:'Bits',type:'int',min:2,max:16,default:8},{id:'downsample',name:'Downsample',type:'int',min:1,max:32,default:4}], entry:{process:'process',abi:'builtin'} },
+    presets: [{name:'Lo-Fi',values:{bits:6,downsample:6}},{name:'Crunch',values:{bits:8,downsample:3}}],
+    process(chs,p){ const bits=Math.max(2,Math.floor(Number(p.bits??8))); const ds=Math.max(1,Math.floor(Number(p.downsample??4))); const steps=Math.pow(2,bits-1); for(const d of chs){ let hold=0; for(let i=0;i<d.length;i++){ if(i%ds===0) hold=Math.round(d[i]*steps)/steps; d[i]=hold; } } } },
 ]
 

@@ -196,6 +196,16 @@ function renderMixdown(): AudioBuffer {
       }
     }
   }
+  // apply active master return effects (simple master chain)
+  for (const r of masterReturns) {
+    if (!r.active || !r.effectId) continue;
+    const fx = getEffectById(r.effectId);
+    if (!fx || fx.kind !== 'builtin') continue;
+    const params: Record<string, number|string|boolean> = {};
+    for (const p of (fx.manifest.params||[])) params[p.id] = (p as any).default ?? 0;
+    const chs = [out.getChannelData(0), out.getChannelData(1)];
+    try { (fx as any).process(chs, params, { sampleRate: out.sampleRate, selectionStartSec: 0, selectionEndSec: out.duration }); } catch (e) { console.warn('return fx failed', fx.id, e); }
+  }
   // clamp
   for (let ch=0; ch<2; ch++){ const d=out.getChannelData(ch); for(let i=0;i<d.length;i++) d[i]=Math.max(-1,Math.min(1,d[i])) }
   return out
