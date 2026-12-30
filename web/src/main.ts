@@ -422,21 +422,22 @@ function renderMixer(){
     const panText = t.pan===0 ? 'PAN C' : (t.pan<0 ? `PAN L ${Math.abs(Math.round(t.pan*100))}` : `PAN R ${Math.round(t.pan*100)}`);
     const panA = t.pan*135;
     const sendsState = ensureSends(i);
-    const sends = sendsState.map((s,n)=>`<div style="display:flex;align-items:center;gap:4px;font-size:9px;margin-bottom:4px">
-      <span style="width:8px;font-weight:700">${n+1}</span>
-      <audio-ui-knob data-send="level" data-i="${i}" data-n="${n}" value="${Math.round(s.level*100)}" min="0" max="100" step="1" size="xs" style="transform:scale(0.75);transform-origin:left center;margin:-6px -8px -6px -2px"></audio-ui-knob>
-      <div style="display:flex;flex-direction:column;gap:1px;justify-content:center">
-        <button data-send="pre" data-i="${i}" data-n="${n}" style="padding:1px 3px;font-size:7px;line-height:1.1;background:${s.pre?'#f2c94c':'#e4e5e5'};font-weight:700;min-width:24px">PRE</button>
-        <button data-send="active" data-i="${i}" data-n="${n}" style="padding:1px 3px;font-size:7px;line-height:1.1;background:${s.active?'#6fd68a':'#e4e5e5'};font-weight:700;min-width:24px">ACT</button>
+    const sendCell = (s:any,n:number)=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:5px;min-width:0">
+      <span style="width:10px;font-weight:700;color:#222">${n+1}</span>
+      <audio-ui-knob data-send="level" data-i="${i}" data-n="${n}" value="${Math.round(s.level*100)}" min="0" max="100" step="1" size="xs" style="transform:scale(0.64);transform-origin:left center;margin:-8px -12px -8px -6px"></audio-ui-knob>
+      <div style="display:flex;flex-direction:column;gap:2px;justify-content:center;margin-left:2px">
+        <button data-send="pre" data-i="${i}" data-n="${n}" style="padding:1px 3px;font-size:6px;line-height:1.1;background:${s.pre?'#d8b84a':'#cfd2d4'};color:#222;font-weight:700;min-width:28px;border:1px solid #777">PRE</button>
+        <button data-send="active" data-i="${i}" data-n="${n}" style="padding:1px 3px;font-size:6px;line-height:1.1;background:${s.active?'#6abf7a':'#cfd2d4'};color:#222;font-weight:700;min-width:28px;border:1px solid #777">ACT</button>
       </div>
-    </div>`).join('');
+    </div>`;
+    const sends = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 6px">${sendsState.map((s,n)=>sendCell(s,n)).join('')}</div>`;
     const inserts = `<div data-insert="${i}" data-slot="0" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px;cursor:pointer">+ Add effect</div>
       <div data-insert="${i}" data-slot="1" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;cursor:pointer">+ Add effect</div>`;
     const inputSec = `<div style="font-size:10px;font-weight:700;margin-bottom:4px">${i+1}. ${t.name}</div>
       <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${Math.round(t.gain*100)}%</span></div>
       <div style="display:flex;justify-content:center;padding:4px 0"><audio-ui-knob data-mix="gainknob" data-i="${i}" value="${Math.round(t.gain*100)}" min="0" max="150" step="1" size="sm"></audio-ui-knob></div>`;
     return `
-    <div style="width:160px;min-width:160px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
+    <div style="width:210px;min-width:210px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:${color};padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">CHANNEL</div>
       ${sec(`t${i}-input`,'INPUT',inputSec,'#d2d4d5')}
       ${sec(`t${i}-sends`,'FX SENDS',sends,'#c5c8c9')}
@@ -449,8 +450,8 @@ function renderMixer(){
         </div>
         <input data-mix="pan" data-i="${i}" type="range" min="-1" max="1" step="0.01" value="${t.pan}" style="width:100%">
         <div style="display:flex;gap:6px">
-          <button data-mix="mute" data-i="${i}" style="padding:4px 8px;background:${t.mute?'#f26d6d':'#e4e5e5'};font-weight:700">MUTE</button>
-          <button data-mix="solo" data-i="${i}" style="padding:4px 8px;background:${t.solo?'#6fd68a':'#e4e5e5'};font-weight:700">SOLO</button>
+          <button data-mix="mute" data-i="${i}" style="padding:4px 8px;background:${t.mute?'#d96a6a':'#c8cbcd'};color:#222;font-weight:700;border:1px solid #777">MUTE</button>
+          <button data-mix="solo" data-i="${i}" style="padding:4px 8px;background:${t.solo?'#6abf7a':'#c8cbcd'};color:#222;font-weight:700;border:1px solid #777">SOLO</button>
         </div>
         <div style="display:flex;gap:12px;height:190px;align-items:stretch">
           <div style="width:10px;background:linear-gradient(#111 ${Math.max(0,100-Math.round(t.gain*66))}%,#e44 ${Math.max(0,100-Math.round(t.gain*66))}%,#ec3 45%,#3b5 60%);border:1px solid #333"></div>
@@ -472,8 +473,8 @@ function renderMixer(){
         <div style="font-size:10px;font-weight:700">PAN C</div>
         <div style="width:34px;height:34px;border-radius:50%;background:#444;border:3px solid #222"></div>
         <div style="display:flex;gap:6px">
-          <button style="padding:4px 8px;background:#e4e5e5;font-weight:700">DIM</button>
-          <button style="padding:4px 8px;background:#e4e5e5;font-weight:700">MUTE</button>
+          <button style="padding:4px 8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">DIM</button>
+          <button style="padding:4px 8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">MUTE</button>
         </div>
         <div style="display:flex;gap:14px;height:210px;align-items:stretch">
           <div style="width:10px;background:linear-gradient(#111 ${Math.max(0,100-Math.round(masterGain*66))}%,#e44 ${Math.max(0,100-Math.round(masterGain*66))}%,#ec3 45%,#3b5 60%);border:1px solid #333"></div>
@@ -533,7 +534,7 @@ let snapEnabled = true
 let masterGain = 1
 const mixerCollapsed: Record<string, boolean> = {}
 const trackSends: Record<number, {level:number;pre:boolean;active:boolean}[]> = {}
-function ensureSends(i:number){ if(!trackSends[i]) trackSends[i]=[1,2,3,4].map(()=>({level:0,pre:true,active:false})); return trackSends[i]; }
+function ensureSends(i:number){ if(!trackSends[i]) trackSends[i]=Array.from({length:8},()=>({level:0,pre:true,active:false})); while(trackSends[i].length<8) trackSends[i].push({level:0,pre:true,active:false}); return trackSends[i]; }
 canvas.addEventListener('mousedown', (e)=>{
   const rect=canvas.getBoundingClientRect(); const y=e.clientY-rect.top; const x=e.clientX-rect.left;
   const rulerH=24; const laneH=Math.max(50, (canvas.height-rulerH)/Math.max(1,tracks.length));
