@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;padding:14px;background:#1a1f26;color:#eee;font:13px Tahoma,sans-serif}
+h3{margin:0 0 10px 0;color:#9fd6ff}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+label{display:flex;flex-direction:column;gap:6px;min-width:140px}
+input{accent-color:#4f83cc}
+.val{font-size:11px;color:#bcd}
+</style></head><body>
+<h3>Echo Delay (Custom UI)</h3>
+<div class="row">
+  <label>Delay (ms)<input id="delayMs" type="range" min="10" max="1200" step="1"><span class="val" id="delayMsV"></span></label>
+  <label>Feedback<input id="feedback" type="range" min="0" max="0.95" step="0.01"><span class="val" id="feedbackV"></span></label>
+  <label>Mix<input id="mix" type="range" min="0" max="1" step="0.01"><span class="val" id="mixV"></span></label>
+</div>
+<script>
+const ids=['delayMs','feedback','mix'];
+function setValues(values){
+  ids.forEach(id=>{ const el=document.getElementById(id); const v=values?.[id]; if(v!==undefined && document.activeElement!==el){ el.value=v; document.getElementById(id+'V').textContent=String(v); } });
+}
+ids.forEach(id=>{
+  const el=document.getElementById(id);
+  el.addEventListener('input', ()=>{ document.getElementById(id+'V').textContent=el.value; parent.postMessage({type:'fun:setParam', id, value:Number(el.value)}, '*'); });
+});
+window.addEventListener('message', (ev)=>{
+  const d=ev.data||{};
+  if(d.type==='fun:ready' || d.type==='fun:values' || d.type==='fun:params') setValues(d.values||{});
+});
+parent.postMessage({type:'fun:getValues'}, '*');
+</script></body></html>

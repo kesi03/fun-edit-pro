@@ -40,7 +40,8 @@
     }
   ],
   "ui": {
-    "type": "auto",
+    "type": "custom",
+    "entry": "echo-ui.html",
     "groups": [
       {
         "name": "Delay",

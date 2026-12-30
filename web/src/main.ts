@@ -1193,7 +1193,7 @@ function showEffectDialog(effect: BuiltInEffect){
       postToPlugin({ type:'fun:ready', manifest: effect.manifest, params: effect.manifest.params, values: collect(), theme:{ bg:'#1f252d', fg:'#eee', accent:'#4f83cc' } });
       postValues();
     });
-    window.addEventListener('message', (ev)=>{
+    const onMsg = (ev:MessageEvent)=>{
       if(ev.source !== pluginFrame?.contentWindow) return;
       const d:any = ev.data;
       if(d?.type === 'fun:setParam' || d?.type === 'fun:set'){
@@ -1204,7 +1204,9 @@ function showEffectDialog(effect: BuiltInEffect){
       if(d?.type === 'fun:getParams' || d?.type === 'fun:getValues'){
         postValues();
       }
-    });
+    };
+    window.addEventListener('message', onMsg);
+    (close as any)._onMsg = onMsg;
   }
   paramsDiv.addEventListener('input', ()=>{ if(pluginFrame) postValues(); });
   paramsDiv.addEventListener('change', ()=>{ if(pluginFrame) postValues(); });
@@ -1212,7 +1214,7 @@ function showEffectDialog(effect: BuiltInEffect){
   (document.getElementById('fxApplyPreset') as HTMLButtonElement).onclick = ()=>{ const i=presetSel.value; if(i!==''){ const vals=effect.presets[Number(i)].values; for(const [k,v] of Object.entries(vals)) fxParamState[fxKey(activeFxScope,effect.manifest.id,k)]=v as any; render(vals); postValues(); } };
   function collect(){ const out:Record<string,any>={}; for(const p of effect.manifest.params){ const el=paramsDiv.querySelector(`[data-param="${p.id}"]`) as HTMLInputElement|null; if(!el) continue; if(p.type==='bool') out[p.id]=el.checked; else if(p.type==='int') out[p.id]=parseInt(el.value,10); else out[p.id]=parseFloat(el.value); } return out }
   modal.style.display='flex';
-  const close=()=>{ modal.style.display='none'; };
+  const close=()=>{ modal.style.display='none'; const onMsg=(close as any)._onMsg; if(onMsg) window.removeEventListener('message', onMsg); const wrap=document.getElementById('fxPluginFrame')?.parentElement; if(wrap && wrap.parentElement !== paramsDiv) wrap.remove(); };
   (document.getElementById('fxCancel') as HTMLButtonElement).onclick = close;
   (document.getElementById('fxOk') as HTMLButtonElement).onclick = ()=>{ applyEffect(effect, collect()); close(); };
   (document.getElementById('fxPreview') as HTMLButtonElement).onclick = ()=>{ const vals=collect(); for(const [k,v] of Object.entries(vals)) fxParamState[fxKey(activeFxScope,effect.manifest.id,k)]=v as any; applyEffect(effect, vals); renderMixer(); };
@@ -1773,7 +1775,12 @@ async function loadBuiltinPluginManifests(){
             }
           } catch {}
         }
-        await registerPluginPackage(manifest, presets, wasmBytes, undefined, undefined, jsCode, pyCode);
+        let uiHtml: string | undefined;
+        const uiEntry = (manifest as any)?.ui?.entry;
+        if(uiEntry){
+          try { const ur = await fetch(base + 'plugins/' + uiEntry); if(ur.ok) uiHtml = await ur.text(); } catch {}
+        }
+        await registerPluginPackage(manifest, presets, wasmBytes, undefined, undefined, jsCode, pyCode, uiHtml);
       } catch {}
     }
   } catch {}

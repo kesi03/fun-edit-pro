@@ -78,3 +78,14 @@ Or a draw-command/event model:
 - FUPI (DSP ABI) = audio processing contract.
 - FUPI-UI (future) = optional UI contract.
 - Keep both minimal/stable; add extensions for MIDI, instruments, meters, sidechain, automation.
+
+## Current Fun Edit Pro implementation (draft)
+
+- **Auto UI**: manifest `ui.type="auto"` + `ui.groups[]` renders grouped params in the effect dialog. Param `control` hints: `slider|knob|toggle|select`.
+- **Custom UI**: manifest `ui.type="custom"` + `ui.entry="ui/index.html"` (or package HTML file) is shown in a sandboxed iframe in the effect dialog.
+- **Bridge messages** (postMessage):
+  - host -> iframe: `fun:ready` `{manifest, params, values, theme}`, `fun:values` `{values, params}`
+  - iframe -> host: `fun:setParam`/`fun:set` `{id, value}`, `fun:getParams`/`fun:getValues`
+
+This is intentionally close to VIBE FM's `window.vibe` model (host is source of truth, simple param bridge, sandboxed UI) but implemented independently for Fun Edit Pro.
+
