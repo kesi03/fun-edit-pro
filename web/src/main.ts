@@ -624,7 +624,6 @@ function renderMixer(){
           </div>
         </div>
         <div style="font-size:10px">${((masterGain-1)*12).toFixed(1)} dB</div>
-        <input data-mix="master" type="range" min="0" max="1.5" step="0.01" value="${masterGain}" style="width:100%">
       </div>
       <div style="text-align:center;padding:8px 0;background:#d65f5f;border-top:4px solid #d65f5f;font-size:12px;font-weight:700">MASTER</div>
     </div>`;
