@@ -36,6 +36,14 @@ export function TrackListPanel() {
   useEffect(() => {
     const find = () => document.getElementById('trackList')
     setMountEl(find())
+    ;(window as any).__funUi = (window as any).__funUi || {}
+    ;(window as any).__funUi.trackListReactMounted = true
+    ;(window as any).__funUi.renderTrackListReact = () => {
+      try {
+        const L = (window as any).__funLegacy
+        if (L?.getTrackListSnapshot && L?.trackListActions) { setMountEl(find()); setSnap(L.getTrackListSnapshot()); setActions(L.trackListActions) }
+      } catch {}
+    }
     const pull = () => {
       try {
         const L = (window as any).__funLegacy
@@ -47,7 +55,7 @@ export function TrackListPanel() {
     }
     pull()
     const id = window.setInterval(() => { const el=find(); if(el) setMountEl(el); pull() }, 250)
-    return () => window.clearInterval(id)
+    return () => { window.clearInterval(id); try { if ((window as any).__funUi) (window as any).__funUi.trackListReactMounted = false } catch {} }
   }, [])
 
   const target = mountEl || (typeof document !== 'undefined' ? document.getElementById('trackList') : null)

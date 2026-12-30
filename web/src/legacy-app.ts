@@ -322,6 +322,12 @@ function refreshList() {
     toggleArm: (i:number)=>{ (tracks[i] as any).armed=!(tracks[i] as any).armed; refreshList(); draw(); },
   };
   const ui=(window as any).__funUi;
+  // React track list owns #trackList when mounted.
+  if (ui?.trackListReactMounted) {
+    if (ui?.renderTrackListReact) ui.renderTrackListReact(L.getTrackListSnapshot(), L.trackListActions);
+    if(viewMode==='mixer') renderMixer();
+    return;
+  }
   if (ui?.renderTrackListReact) { ui.renderTrackListReact(L.getTrackListSnapshot(), L.trackListActions); if(viewMode==='mixer') renderMixer(); return; }
   // fallback legacy DOM (kept for safety)
   trackList.innerHTML = tracks.map((t,i)=>`
