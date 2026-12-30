@@ -13,6 +13,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import ContentPasteIcon from '@mui/icons-material/ContentPaste'
 import { initLegacyApp } from './legacy-app'
 import { PluginManagerDialog } from './PluginManagerDialog'
+import { LegacyDialogs } from './LegacyDialogs'
 
 function clickId(id: string) { (document.getElementById(id) as HTMLElement | null)?.click() }
 function clickSel(sel: string) { (document.querySelector(sel) as HTMLElement | null)?.click() }
@@ -107,6 +108,7 @@ export function App() {
         <div ref={ref} style={{ height: '100%' }} />
       </Box>
       <PluginManagerDialog />
+      <LegacyDialogs />
     </Box>
   )
 }

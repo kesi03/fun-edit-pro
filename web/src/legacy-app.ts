@@ -88,28 +88,7 @@ app.innerHTML = `
       <div style="margin-top:6px;color:#aaa;font-size:11px">Drag points on the line to shape EQ (basic). Use Apply to render to selected clip.</div>
     </div>
   </div>
-  <div id="assignFxModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1002;align-items:center;justify-content:center">
-    <div style="width:min(720px,96vw);max-height:85vh;overflow:auto;background:#1f252d;color:#eee;border:1px solid #556;padding:12px;font:13px Tahoma,sans-serif">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b id="assignFxTitle">Assign Effect</b><button id="assignFxClose">X</button></div>
-      <input id="assignFxSearch" placeholder="Search effects..." style="width:100%;margin-bottom:8px;padding:6px;background:#111;color:#eee;border:1px solid #555" />
-      <div id="assignFxList" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:60vh;overflow:auto;padding-right:4px"></div>
-      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button id="assignFxClear">Clear Slot</button><button id="assignFxCancel">Cancel</button></div>
-    </div>
-  </div>
-  <div id="fxModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;align-items:center;justify-content:center">
-    <div style="width:min(520px,94vw);background:#1b1f27;color:#eee;border:1px solid #556;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.6);font:13px Tahoma, sans-serif">
-      <div id="fxTitle" style="font-weight:bold;margin-bottom:8px">Effect</div>
-      <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">Preset: <select id="fxPreset" style="flex:1;background:#111;color:#eee;border:1px solid #555;padding:4px"></select> <button id="fxApplyPreset">Load</button></div>
-      <div id="fxParams"></div>
-      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end">
-        <button id="fxPreview">Preview (apply)</button>
-        <button id="fxCancel">Cancel</button>
-        <button id="fxOk">OK</button>
-      </div>
-      <div style="margin-top:8px;color:#aaa;font-size:11px">Plugin standard: .wasm + .json + .png icon + .presets.json</div>
-    </div>
-  </div>
-  <div class="status" id="status">Ready. 0:00.000</div>
+    <div class="status" id="status">Ready. 0:00.000</div>
 `
 
 const statusEl = document.getElementById('status')!
@@ -475,13 +454,15 @@ document.getElementById('trimBtn')!.addEventListener('click', ()=>{
   pausedAt=0; markerStart=0; markerEnd=e-s; markerLoopEnd=null; stop(); refreshList(); draw(); updateMarkerReadout(); statusEl.textContent='Trimmed to selection.'
 })
 document.getElementById('rewBtn')!.addEventListener('click', ()=>{ pausedAt=0; stop(); draw(); statusEl.textContent='Rewound.' })
-function openAssignEffectDialog(target:{kind:'return'; index:number} | {kind:'trackInsert'; track:number; slot:number} | {kind:'masterInsert'; slot:number}){
+async function openAssignEffectDialog(target:{kind:'return'; index:number} | {kind:'trackInsert'; track:number; slot:number} | {kind:'masterInsert'; slot:number}){
   assignFxTarget = target;
+  const ui=(window as any).__funUi;
+  if (ui?.openAssignFx) { ui.openAssignFx(); await new Promise(r=>setTimeout(r,0)); }
   const modal=document.getElementById('assignFxModal') as HTMLDivElement;
   const list=document.getElementById('assignFxList') as HTMLDivElement;
   const search=document.getElementById('assignFxSearch') as HTMLInputElement;
   const title=document.getElementById('assignFxTitle') as HTMLElement;
-  const close=()=>{ modal.style.display='none'; assignFxTarget=null; };
+  const close=()=>{ if (ui?.closeAssignFx) ui.closeAssignFx(); else modal.style.display='none'; assignFxTarget=null; };
   (document.getElementById('assignFxClose') as HTMLButtonElement).onclick=close;
   (document.getElementById('assignFxCancel') as HTMLButtonElement).onclick=close;
   title.textContent = target.kind==='return' ? `Assign Effect to Return ${target.index+1}` : target.kind==='masterInsert' ? `Assign Effect to Master Insert ${target.slot+1}` : `Assign Effect to Track ${target.track+1} Insert ${target.slot+1}`;
@@ -516,7 +497,7 @@ function openAssignEffectDialog(target:{kind:'return'; index:number} | {kind:'tr
     if(assignFxTarget.kind==='trackInsert'){ const s=ensureTrackInserts(assignFxTarget.track)[assignFxTarget.slot]; s.effectId=undefined; s.active=false; }
     close(); renderMixer(); statusEl.textContent='Effect slot cleared.';
   };
-  modal.style.display='flex';
+  if (!(window as any).__funUi?.openAssignFx) modal.style.display='flex';
   render('');
 }
 
@@ -1154,7 +1135,9 @@ function applyEffect(effect: BuiltInEffect, params: Record<string,any>){
   replaceSelectedClip(out, clip.name+` (${effect.manifest.name})`);
   statusEl.textContent=`Applied ${effect.manifest.name}.`
 }
-function showEffectDialog(effect: BuiltInEffect){
+async function showEffectDialog(effect: BuiltInEffect){
+  const uiFx=(window as any).__funUi;
+  if (uiFx?.openFx) { uiFx.openFx(); await new Promise(r=>setTimeout(r,0)); }
   const modal=document.getElementById('fxModal') as HTMLDivElement;
   const title=document.getElementById('fxTitle') as HTMLDivElement;
   const paramsDiv=document.getElementById('fxParams') as HTMLDivElement;
@@ -1252,8 +1235,8 @@ function showEffectDialog(effect: BuiltInEffect){
   presetSel.onchange = ()=>{ const i=presetSel.value; if(i!=='') { render(effect.presets[Number(i)].values); postValues(); } };
   (document.getElementById('fxApplyPreset') as HTMLButtonElement).onclick = ()=>{ const i=presetSel.value; if(i!==''){ const vals=effect.presets[Number(i)].values; for(const [k,v] of Object.entries(vals)) fxParamState[fxKey(activeFxScope,effect.manifest.id,k)]=v as any; render(vals); postValues(); } };
   function collect(){ const out:Record<string,any>={}; for(const p of effect.manifest.params){ const el=paramsDiv.querySelector(`[data-param="${p.id}"]`) as HTMLInputElement|null; if(!el) continue; if(p.type==='bool') out[p.id]=el.checked; else if(p.type==='int') out[p.id]=parseInt(el.value,10); else out[p.id]=parseFloat(el.value); } return out }
-  modal.style.display='flex';
-  const close=()=>{ modal.style.display='none'; const onMsg=(close as any)._onMsg; if(onMsg) window.removeEventListener('message', onMsg); const wrap=document.getElementById('fxPluginFrame')?.parentElement; if(wrap && wrap.parentElement !== paramsDiv) wrap.remove(); };
+  if (!(window as any).__funUi?.openFx) modal.style.display='flex';
+  const close=()=>{ if ((window as any).__funUi?.closeFx) (window as any).__funUi.closeFx(); else modal.style.display='none'; const onMsg=(close as any)._onMsg; if(onMsg) window.removeEventListener('message', onMsg); const wrap=document.getElementById('fxPluginFrame')?.parentElement; if(wrap && wrap.parentElement !== paramsDiv) wrap.remove(); };
   (document.getElementById('fxCancel') as HTMLButtonElement).onclick = close;
   (document.getElementById('fxOk') as HTMLButtonElement).onclick = ()=>{ applyEffect(effect, collect()); close(); };
   (document.getElementById('fxPreview') as HTMLButtonElement).onclick = ()=>{ const vals=collect(); for(const [k,v] of Object.entries(vals)) fxParamState[fxKey(activeFxScope,effect.manifest.id,k)]=v as any; applyEffect(effect, vals); renderMixer(); };
