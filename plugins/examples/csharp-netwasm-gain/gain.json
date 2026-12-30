@@ -4,10 +4,12 @@
   "version": "0.1.0",
   "author": "FunEdit",
   "category": "Amplitude",
-  "description": "Prototype C#/.NET path via NetWasm AOT compiler. NetWasm emits standalone Wasm/WASI components; Fun Edit Pro integration needs an export/ABI adapter.",
-  "abi": "fun-jvm-scalar-v1-prototype",
+  "description": "C#/.NET gain prototype for NetWasm. Export fun_process_sample(sample,gainDb) -> sample; host supports fun-dotnet-scalar-v1 / fun-jvm-scalar-v1.",
+  "abi": "fun-dotnet-scalar-v1",
+  "wasm": "gain.wasm",
   "recommendedToolchain": "NetWasm (https://www.netwasm.com/)",
   "params": [
     { "id": "gainDb", "name": "Gain", "type": "float", "min": -24, "max": 24, "default": 0, "step": 0.1, "unit": "dB" }
-  ]
+  ],
+  "entry": { "kind": "wasm-export", "processSample": "fun_process_sample" }
 }

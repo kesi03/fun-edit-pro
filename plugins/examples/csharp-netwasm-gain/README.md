@@ -1,15 +1,20 @@
 # C# Gain (NetWasm prototype)
 
-[NetWasm](https://www.netwasm.com/) compiles C#/.NET CIL to standalone WebAssembly (including WASI components) with an AOT compiler/runtime.
+This example shows the intended C# plugin shape for Fun Edit Pro.
 
-## Why it matters
-- Native C# toolchain path (no CLR/Mono runtime shipped as app DLLs in the usual way).
-- Good fit for C# developers.
+## ABI (export/ABI adapter)
+Fun Edit Pro host currently supports this **prototype scalar ABI** for WASM exports:
+- export name: `fun_process_sample` (also accepts `processSample` / `ProcessSample`)
+- signature: `(sample: f32, gainDb: f32) -> f32`
+- manifest: `"abi": "fun-dotnet-scalar-v1"` (or `fun-jvm-scalar-v1`)
 
-## Caveat for Fun Edit Pro
-- NetWasm's default output model is a standalone Wasm/WASI component/app, not our simple `fun-dsp-v1` plugin export ABI.
-- To load as a Fun Edit Pro effect plugin, we need either:
-  - a NetWasm build/export mode that exposes plain functions like `fun_process_sample`, or
-  - a host adapter for the NetWasm/WASI component ABI.
+The host adapter loops over audio samples and calls this export for each sample.
 
-For now this is a **prototype/reference** example. For loadable DSP today, use Rust/C/TinyGo (`fun-dsp-v1`) or JS (`fun-js-v1`).
+## Build (NetWasm)
+[NetWasm](https://www.netwasm.com/) compiles C#/.NET to standalone Wasm. Install NetWasm per its docs, then build/export so the function above is exposed as `fun_process_sample`.
+
+> Note: NetWasm's default output is a standalone Wasm/WASI component/app model. You may need NetWasm export settings or a small host-side ABI adapter depending on the emitted module shape.
+
+## Current status
+- Host-side scalar ABI support: **implemented**.
+- Actual NetWasm-compiled `.wasm` artifact: **not built in this repo** (requires NetWasm toolchain).

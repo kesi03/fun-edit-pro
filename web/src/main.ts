@@ -1235,8 +1235,8 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
           void api;
           return;
         }
-        // scalar per-sample ABI (prototype for JVM/JWebAssembly exports): fun_process_sample(sample, gainDb) -> sample
-        const scalar = exp.fun_process_sample || exp.processSample;
+        // scalar per-sample ABI (prototype for JVM/JWebAssembly/NetWasm exports)
+        const scalar = exp.fun_process_sample || exp.processSample || exp.ProcessSample || exp.gain_process_sample;
         if(typeof scalar === 'function'){
           for(const d of channels){
             for(let i=0;i<d.length;i++) d[i] = Number(scalar(d[i], gainDb));
