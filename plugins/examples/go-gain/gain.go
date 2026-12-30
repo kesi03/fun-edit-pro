@@ -1,15 +1,20 @@
 package main
 
-//export alloc
-func alloc(n uint32) *float32 {
-	buf := make([]float32, n)
-	return &buf[0]
-}
-
-//export process_gain
-func process_gain(ptr *float32, length uint32, sampleRate uint32, channels uint32, gainDb float32) {
-	// TinyGo/wasm example stub: real implementation needs memory access helpers.
-	_ = ptr; _ = length; _ = sampleRate; _ = channels; _ = gainDb
+//export fun_process_sample
+func processSample(sample float32, gainDb float32) float32 {
+	// simple linear gain approximation (keeps TinyGo output simple)
+	g := float32(1.0) + (gainDb / 6.0)
+	if g < 0 {
+		g = 0
+	}
+	x := sample * g
+	if x > 1 {
+		return 1
+	}
+	if x < -1 {
+		return -1
+	}
+	return x
 }
 
 func main() {}

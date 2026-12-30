@@ -5,6 +5,8 @@
     "softclip.json",
     "echo.json",
     "jwa-java-gain.json",
-    "jwa-kotlin-gain.json"
+    "jwa-kotlin-gain.json",
+    "pygain.json",
+    "go-gain.json"
   ]
 }

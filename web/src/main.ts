@@ -1232,12 +1232,42 @@ async function openPluginManager(){
   await render();
 }
 
-async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], wasmBytes?:ArrayBuffer, iconBytes?:ArrayBuffer, iconName?:string, jsCode?:string){
+let _pyodidePromise: Promise<any> | null = null;
+async function getPyodide() {
+  if(!_pyodidePromise){
+    _pyodidePromise = (async () => {
+      statusEl.textContent = 'Loading Pyodide (Python runtime)...';
+      const mod:any = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.mjs');
+      const py = await mod.loadPyodide();
+      statusEl.textContent = 'Pyodide ready.';
+      return py;
+    })();
+  }
+  return _pyodidePromise;
+}
+
+async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], wasmBytes?:ArrayBuffer, iconBytes?:ArrayBuffer, iconName?:string, jsCode?:string, pyCode?:string){
   let iconUrl: string|undefined;
   if(iconBytes) iconUrl = URL.createObjectURL(new Blob([iconBytes], {type:'image/png'}));
   let instance: WebAssembly.WebAssemblyInstantiatedSource | null = null;
   let jsProcess: ((args:any)=>void|Promise<void>) | null = null;
-  if(jsCode){
+  if(pyCode){
+    try {
+      const py = await getPyodide();
+      py.runPython(pyCode);
+      const pyProcess = py.globals.get('process');
+      jsProcess = ({channels, sampleRate, params, state}:any) => {
+        const pyCh = py.toPy(channels.map((a:Float32Array)=>Array.from(a)));
+        const pyParams = py.toPy(params || {});
+        const pyState = py.toPy(state || {});
+        pyProcess(pyCh, sampleRate, pyParams, pyState);
+        const result = pyCh.toJs({create_proxies:false});
+        for(let c=0;c<channels.length;c++){ const arr=result[c]||[]; for(let i=0;i<channels[c].length;i++) channels[c][i]=Number(arr[i]??channels[c][i]); }
+        try{pyCh.destroy();}catch{} try{pyParams.destroy();}catch{} try{pyState.destroy();}catch{}
+      };
+    } catch(e:any){ statusEl.textContent = `Python plugin load failed: ${e?.message||e}`; console.error(e); }
+  }
+  if(jsCode && !jsProcess){
     try {
       const url = URL.createObjectURL(new Blob([jsCode], {type:'text/javascript'}));
       const mod:any = await import(/* @vite-ignore */ url);
@@ -1252,7 +1282,6 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
             for (const ch of channels) for (let i=0;i<ch.length;i++) ch[i] = Number(fn(ch[i], gainDb));
           };
         } else {
-          // Generic: if instance has process(channels, params) style method
           const mproc = inst?.process;
           if(typeof mproc === 'function') jsProcess = (args:any)=>mproc(args);
         }
@@ -1268,6 +1297,7 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
       try { instance = await WebAssembly.instantiate(wasmBytes, makeImports() as any); }
       catch(e:any){ statusEl.textContent = `WASM plugin loaded manifest but failed to instantiate: ${e?.message||e}`; }
     }
+    try { const init = (instance?.instance?.exports as any)?._initialize; if(typeof init==='function') init(); } catch {}
   }
   const jsState: any = {};
   const effect: BuiltInEffect = {
@@ -1469,20 +1499,22 @@ async function loadPluginPackageFiles(files: File[], persist=true){
   if(presetsFile){ try { const pjson = JSON.parse(await presetsFile.text()); presets = pjson.presets || []; } catch {} }
   const iconFile = files.find(f=>f.name.toLowerCase().endsWith('.png')) || (manifest.icon ? byName.get(manifest.icon.toLowerCase()) : undefined);
   const wasmFile = files.find(f=>f.name.toLowerCase().endsWith('.wasm')) || (manifest.wasm ? byName.get(manifest.wasm.toLowerCase()) : undefined);
-  const jsFile = files.find(f=>f.name.toLowerCase().endsWith('.js') || f.name.toLowerCase().endsWith('.mjs')) || ((manifest as any).module ? byName.get(String((manifest as any).module).toLowerCase()) : undefined);
+  const jsFile = files.find(f=>f.name.toLowerCase().endsWith('.js') || f.name.toLowerCase().endsWith('.mjs')) || ((manifest as any).module && String((manifest as any).module).match(/\.(js|mjs)$/i) ? byName.get(String((manifest as any).module).toLowerCase()) : undefined);
+  const pyFile = files.find(f=>f.name.toLowerCase().endsWith('.py')) || ((manifest as any).module && String((manifest as any).module).toLowerCase().endsWith('.py') ? byName.get(String((manifest as any).module).toLowerCase()) : undefined);
   const wasmBytes = wasmFile ? await wasmFile.arrayBuffer() : undefined;
   const iconBytes = iconFile ? await iconFile.arrayBuffer() : undefined;
   const jsCode = jsFile ? await jsFile.text() : undefined;
-  await registerPluginPackage(manifest, presets, wasmBytes, iconBytes, iconFile?.name, jsCode);
+  const pyCode = pyFile ? await pyFile.text() : undefined;
+  await registerPluginPackage(manifest, presets, wasmBytes, iconBytes, iconFile?.name, jsCode, pyCode);
   if(persist){
-    try { await savePluginSlot({ id: manifest.id, manifest, presets, wasm: wasmBytes, icon: iconBytes, iconName: iconFile?.name, presetsName: presetsFile?.name, wasmName: wasmFile?.name, jsCode, jsName: jsFile?.name, source:'indexeddb' }); } catch(e){ console.warn('savePluginSlot failed', e); }
+    try { await savePluginSlot({ id: manifest.id, manifest, presets, wasm: wasmBytes, icon: iconBytes, iconName: iconFile?.name, presetsName: presetsFile?.name, wasmName: wasmFile?.name, jsCode, jsName: jsFile?.name, pyCode, pyName: pyFile?.name, source:'indexeddb' } as any); } catch(e){ console.warn('savePluginSlot failed', e); }
   }
 }
 
 async function loadPluginSlotsFromDb(){
   try {
     const slots = await listPluginSlots();
-    for(const s of slots){ await registerPluginPackage(s.manifest, s.presets||[], s.wasm, s.icon, s.iconName, (s as any).jsCode); }
+    for(const s of slots){ await registerPluginPackage(s.manifest, s.presets||[], s.wasm, s.icon, s.iconName, (s as any).jsCode, (s as any).pyCode); }
     if(slots.length) statusEl.textContent = `Loaded ${slots.length} plugin slot(s)`;
   } catch(e){ console.warn('loadPluginSlotsFromDb failed', e); }
 }
@@ -1666,20 +1698,23 @@ async function loadBuiltinPluginManifests(){
         if(manifest.presets){
           try { const pr = await fetch(base + 'plugins/' + manifest.presets); if(pr.ok){ const pj=await pr.json(); presets=pj.presets||[]; } } catch {}
         }
-        let instance: WebAssembly.WebAssemblyInstantiatedSource | null = null;
+        let wasmBytes: ArrayBuffer | undefined;
         if(manifest.wasm){
-          try { const wr = await fetch(base + 'plugins/' + manifest.wasm); if(wr.ok){ const bytes=await wr.arrayBuffer(); instance = await WebAssembly.instantiate(bytes, {} as any); } } catch {}
+          try { const wr = await fetch(base + 'plugins/' + manifest.wasm); if(wr.ok){ wasmBytes=await wr.arrayBuffer(); } } catch {}
         }
-        if(!loadedPlugins.find(p=>p.manifest.id===manifest.id)){
-          loadedPlugins.push({ manifest, presets: presets.length?presets:[{name:'Default',values:{}}], process: (channels, params, ctx)=>{
-            const exp:any = instance?.instance?.exports as any;
-            if(exp && exp.memory && (typeof exp.process === 'function' || typeof exp.process_gain === 'function')){
-              for(const d of channels){ const len=d.length; const ptr = exp.alloc ? exp.alloc(len) : 0; if(ptr && exp.memory){ const mem=new Float32Array(exp.memory.buffer, ptr, len); mem.set(d); if(typeof exp.process_gain==='function') exp.process_gain(ptr,len,ctx.sampleRate,1,Number(params.gainDb??0)); else exp.process(ptr,len,ctx.sampleRate,1); d.set(mem); if(exp.free) exp.free(ptr,len); } }
-              return;
+        let jsCode: string | undefined;
+        let pyCode: string | undefined;
+        if(manifest.module){
+          try {
+            const mr = await fetch(base + 'plugins/' + manifest.module);
+            if(mr.ok){
+              const txt = await mr.text();
+              if(String(manifest.module).toLowerCase().endsWith('.py')) pyCode = txt;
+              else jsCode = txt;
             }
-            const g=Math.pow(10, Number(params.gainDb??0)/20); for(const d of channels) for(let i=0;i<d.length;i++) d[i]*=g;
-          }});
+          } catch {}
         }
+        await registerPluginPackage(manifest, presets, wasmBytes, undefined, undefined, jsCode, pyCode);
       } catch {}
     }
   } catch {}
