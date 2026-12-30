@@ -39,7 +39,6 @@ app.innerHTML = `
     <button id="multiViewBtn">Multitrack View</button>
     <button id="mixerViewBtn">Mixer</button>
     <span class="label">Fun Edit Pro (web + WASM DSP + Electron/GitHub Pages)</span>
-    <span style="margin-left:auto;display:flex;align-items:center;gap:8px;color:#dce8f7;font-size:12px">Master <audio-ui-knob id="masterKnob" value="100" min="0" max="150" step="1" size="sm"></audio-ui-knob></span>
   </div>
   <div class="main">
     <div class="panel files">
@@ -59,16 +58,17 @@ app.innerHTML = `
       </div>
     </div>
   </div>
-  <div class="transport" id="bottomBar">
-    <button id="rewBtn">|&lt;</button>
-    <button id="playBtn2">Play</button>
-    <button id="pauseBtn">Pause</button>
-    <button id="stopBtn2">Stop</button>
-    <button id="recordBtn">Record</button>
-    <label><input type="checkbox" id="loopChk" /> Loop</label>
+  <div class="transport" id="bottomBar" style="display:flex;align-items:center;gap:8px;min-height:52px">
+    <button id="rewBtn" style="min-width:44px;height:34px">|&lt;</button>
+    <button id="playBtn2" style="min-width:56px;height:34px">Play</button>
+    <button id="pauseBtn" style="min-width:56px;height:34px">Pause</button>
+    <button id="stopBtn2" style="min-width:56px;height:34px">Stop</button>
+    <button id="recordBtn" style="min-width:64px;height:34px">Record</button>
+    <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="loopChk" /> Loop</label>
     <span id="time">0:00.000</span>
     <span id="markerReadout" style="margin-left:12px;font-size:12px"></span>
-    <span style="margin-left:auto;font-size:11px;color:#9fb0c7">L/R</span>
+    <span style="margin-left:auto;font-size:11px;color:#9fb0c7;display:flex;align-items:center;gap:10px">Master <audio-ui-knob id="masterKnob" value="100" min="0" max="150" step="1" size="sm"></audio-ui-knob></span>
+    <span style="font-size:11px;color:#9fb0c7">L/R</span>
     <div style="width:120px;height:10px;background:#0b0f14;border:1px solid #445"><div id="meterL" style="height:4px;width:0%;background:#2ecc71"></div><div id="meterR" style="height:4px;width:0%;background:#2ecc71;margin-top:2px"></div></div>
   </div>
   <div id="ctxMenu" style="display:none;position:fixed;z-index:999;background:#1f1f1f;color:#eee;border:1px solid #555;min-width:200px;font-size:13px;box-shadow:2px 2px 10px rgba(0,0,0,.6)"></div>
@@ -497,10 +497,22 @@ function openEqGraph(){
   const drawEq=()=>{
     const w=canvas.width,h=canvas.height; ctx2.clearRect(0,0,w,h); ctx2.fillStyle='#111'; ctx2.fillRect(0,0,w,h);
     ctx2.strokeStyle='#333'; for(let i=1;i<4;i++){ ctx2.beginPath(); ctx2.moveTo(0,(h*i)/4); ctx2.lineTo(w,(h*i)/4); ctx2.stroke(); ctx2.beginPath(); ctx2.moveTo((w*i)/4,0); ctx2.lineTo((w*i)/4,h); ctx2.stroke(); }
+    // draw curve through control points
+    const pts=[...points].sort((a,b)=>a.x-b.x);
     ctx2.strokeStyle='#8fd3a6'; ctx2.lineWidth=2; ctx2.beginPath();
-    for(let x=0;x<=w;x++){ const t=x/w; const y=points.reduce((sum,p)=>{ const dx=(t-p.x)*4; return sum + (0.5-p.y)*Math.exp(-dx*dx); },0); const yy=(0.5-y)*h; if(x===0) ctx2.moveTo(x,yy); else ctx2.lineTo(x,yy); }
+    for(let i=0;i<pts.length;i++){
+      const px=pts[i].x*w, py=pts[i].y*h;
+      if(i===0) ctx2.moveTo(px,py);
+      else {
+        const prev=pts[i-1]; const cx=((prev.x+pts[i].x)/2)*w;
+        ctx2.quadraticCurveTo(prev.x*w, prev.y*h, cx, ((prev.y+pts[i].y)/2)*h);
+      }
+    }
+    const last=pts[pts.length-1]; ctx2.lineTo(last.x*w,last.y*h);
     ctx2.stroke();
-    points.forEach((p,idx)=>{ ctx2.fillStyle=['#7fd3ff','#6fd68a','#f2c94c','#f26d6d'][idx]; ctx2.beginPath(); ctx2.arc(p.x*w,p.y*h,7,0,Math.PI*2); ctx2.fill(); });
+    // baseline
+    ctx2.strokeStyle='#445'; ctx2.lineWidth=1; ctx2.beginPath(); ctx2.moveTo(0,h/2); ctx2.lineTo(w,h/2); ctx2.stroke();
+    points.forEach((p,idx)=>{ ctx2.fillStyle=['#7fd3ff','#6fd68a','#f2c94c','#f26d6d'][idx]; ctx2.beginPath(); ctx2.arc(p.x*w,p.y*h,7,0,Math.PI*2); ctx2.fill(); ctx2.fillStyle='#ddd'; ctx2.font='10px sans-serif'; ctx2.fillText(['LF','LMF','HMF','HF'][idx], p.x*w+8, p.y*h-8); });
   };
   let drag=-1;
   canvas.onpointerdown=(e)=>{ const r=canvas.getBoundingClientRect(); const x=(e.clientX-r.left)*(canvas.width/r.width); const y=(e.clientY-r.top)*(canvas.height/r.height); drag=points.findIndex(p=>Math.hypot(p.x*canvas.width-x,p.y*canvas.height-y)<12); if(drag>=0) canvas.setPointerCapture(e.pointerId); };
@@ -604,7 +616,7 @@ function renderMixer(){
         </div>
         <div style="display:flex;gap:12px;height:190px;align-items:stretch">
           <div style="width:10px;background:linear-gradient(#111 ${Math.max(0,100-Math.round(t.gain*66))}%,#e44 ${Math.max(0,100-Math.round(t.gain*66))}%,#ec3 45%,#3b5 60%);border:1px solid #333"></div>
-          <div style="width:34px;position:relative"><div style="position:absolute;left:15px;width:4px;height:100%;background:#222"></div><div style="position:absolute;left:4px;width:26px;height:38px;top:${Math.round((1.5-t.gain)/1.5*150)}px;background:#ddd;border:1px solid #111;border-radius:3px;box-shadow:0 3px 5px #0008"></div></div>
+          <div style="width:34px;position:relative"><div style="position:absolute;left:15px;width:4px;height:100%;background:#222"></div><div style="position:absolute;left:4px;width:26px;height:38px;top:${Math.round((1.5-t.gain)/1.5*150)}px;background:#ddd;border:1px solid #111;border-radius:3px;box-shadow:0 3px 5px #0008"></div><input data-mix="gainfader" data-i="${i}" type="range" min="0" max="1.5" step="0.01" value="${t.gain}" style="position:absolute;left:-78px;top:78px;width:190px;height:34px;transform:rotate(-90deg);opacity:0;cursor:pointer"></div>
         </div>
         <div style="font-size:10px">${( (t.gain-1)*12 ).toFixed(1)} dB</div>
         <div style="font-size:9px;font-weight:700;text-align:center">OUTPUT TO<br><span style="display:inline-block;margin-top:4px;padding:3px 8px;background:#eee;border:1px solid #888">Master</span></div>
@@ -688,7 +700,7 @@ function renderMixer(){
         </div>
         <div style="display:flex;gap:12px;height:190px;align-items:stretch">
           <div style="width:10px;background:linear-gradient(#111 ${Math.max(0,100-Math.round(masterGain*66))}%,#e44 ${Math.max(0,100-Math.round(masterGain*66))}%,#ec3 45%,#3b5 60%);border:1px solid #333"></div>
-          <div style="width:34px;position:relative"><div style="position:absolute;left:15px;width:4px;height:100%;background:#222"></div><div style="position:absolute;left:4px;width:26px;height:38px;top:${Math.round((1.5-masterGain)/1.5*150)}px;background:#ddd;border:1px solid #111;border-radius:3px;box-shadow:0 3px 5px #0008"></div></div>
+          <div style="width:34px;position:relative"><div style="position:absolute;left:15px;width:4px;height:100%;background:#222"></div><div style="position:absolute;left:4px;width:26px;height:38px;top:${Math.round((1.5-masterGain)/1.5*150)}px;background:#ddd;border:1px solid #111;border-radius:3px;box-shadow:0 3px 5px #0008"></div><input data-mix="masterfader" type="range" min="0" max="1.5" step="0.01" value="${masterGain}" style="position:absolute;left:-78px;top:78px;width:190px;height:34px;transform:rotate(-90deg);opacity:0;cursor:pointer"></div>
         </div>
         <div style="font-size:10px">${((masterGain-1)*12).toFixed(1)} dB</div>
         <div style="display:flex;align-items:flex-end;gap:8px">
@@ -701,11 +713,13 @@ function renderMixer(){
   el.innerHTML = `<div style="display:flex;gap:8px;align-items:stretch;min-height:520px;overflow:auto;padding-bottom:8px">${strips}${master}</div>`;
   el.querySelectorAll('[data-mix="gain"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].gain=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
   el.querySelectorAll('[data-mix="gainknob"]').forEach(inp=>{ const h=(e:any)=>{ const i=Number((inp as HTMLElement).dataset.i); const v=Number(e?.detail?.value ?? (inp as any).value ?? 100); tracks[i].gain=Math.max(0,Math.min(1.5,v/100)); renderMixer(); refreshList(); }; inp.addEventListener('input', h); inp.addEventListener('change', h); });
+  el.querySelectorAll('[data-mix="gainfader"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].gain=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
   el.querySelectorAll('[data-mix="pan"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
   el.querySelectorAll('[data-mix="mute"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].mute=!tracks[i].mute; renderMixer(); refreshList(); draw(); }));
   el.querySelectorAll('[data-mix="solo"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].solo=!tracks[i].solo; renderMixer(); refreshList(); draw(); }));
   el.querySelectorAll('[data-mix="master"]').forEach(m=>m.addEventListener('input', ()=>{ masterGain=parseFloat((m as HTMLInputElement).value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }));
   el.querySelectorAll('[data-mix="mastergainknob"]').forEach(inp=>{ const h=(e:any)=>{ const v=Number(e?.detail?.value ?? (inp as any).value ?? 100); masterGain=Math.max(0,Math.min(1.5,v/100)); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
+  el.querySelectorAll('[data-mix="masterfader"]').forEach(inp=>inp.addEventListener('input', ()=>{ masterGain=parseFloat((inp as HTMLInputElement).value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }));
   el.querySelectorAll('[data-mix="masterpan"]').forEach(inp=>inp.addEventListener('input', ()=>{ masterPan=parseFloat((inp as HTMLInputElement).value); renderMixer(); }));
   el.querySelectorAll('[data-mixsec]').forEach(btn=>btn.addEventListener('click', ()=>{ const id=(btn as HTMLElement).dataset.mixsec!; mixerCollapsed[id]=!mixerCollapsed[id]; renderMixer(); }));
   el.querySelectorAll('[data-insert]').forEach(slot=>slot.addEventListener('click', ()=>{ const raw=(slot as HTMLElement).dataset.insert; const slotIndex=Number((slot as HTMLElement).dataset.slot||'0');
@@ -1275,5 +1289,5 @@ async function loadBuiltinPluginManifests(){
   } catch {}
 }
 const masterKnob=document.getElementById('masterKnob') as any
-if(masterKnob){ const onMaster=(e:any)=>{ masterGain = (Number(e?.detail?.value ?? masterKnob.value ?? 100))/100; statusEl.textContent = `Master ${Math.round(masterGain*100)}%`; }; masterKnob.addEventListener('input', onMaster); masterKnob.addEventListener('change', onMaster); }
+if(masterKnob){ const onMaster=(e:any)=>{ masterGain = Math.max(0,Math.min(1.5,(Number(e?.detail?.value ?? masterKnob.value ?? 100))/100)); statusEl.textContent = `Master ${Math.round(masterGain*100)}%`; if(viewMode==='mixer') renderMixer(); }; masterKnob.addEventListener('input', onMaster); masterKnob.addEventListener('change', onMaster); }
 draw(); refreshList(); tick(); loadWasm(); void loadBuiltinPluginManifests(); renderBookmarks()
