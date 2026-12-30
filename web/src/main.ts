@@ -93,7 +93,7 @@ app.innerHTML = `
       <div style="margin-bottom:8px;color:#bbb;font-size:12px">Bundled plugins load from the app. Imported .zip/.json/.wasm/.js packages are saved as browser slots (IndexedDB).</div>
       <div id="pluginMgrList"></div>
       <div id="pluginMgrDrop" style="margin-top:10px;padding:10px;border:1px dashed #688;color:#bcd;background:#1a2028;text-align:center">Drop plugin .zip / .json+.wasm+.js files here</div>
-      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="pluginMgrImport">Import Package...</button><button id="pluginMgrFolder">Import Folder...</button><button id="pluginMgrOpenHome">Open Plugins Folder</button><button id="pluginMgrRefresh">Refresh</button></div>
+      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="pluginMgrImport">Import Package...</button><button id="pluginMgrFolder">Import Folder...</button><button id="pluginMgrReconnectFolder">Reconnect Folder</button><button id="pluginMgrOpenHome">Open Plugins Folder</button><button id="pluginMgrRefresh">Refresh</button></div>
     </div>
   </div>
   <div id="assignFxModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1002;align-items:center;justify-content:center">
@@ -1130,9 +1130,21 @@ function showEffectDialog(effect: BuiltInEffect){
 }
 
 type PluginSlot = { id:string; manifest:PluginManifest; presets:Preset[]; wasm?:ArrayBuffer; icon?:ArrayBuffer; iconName?:string; presetsName?:string; wasmName?:string; jsCode?:string; jsName?:string; source:'indexeddb'|'import' };
-const PLUGIN_DB='fun-edit-pro'; const PLUGIN_STORE='plugin-slots';
+const PLUGIN_DB='fun-edit-pro'; const PLUGIN_STORE='plugin-slots'; const PLUGIN_HANDLE_STORE='plugin-handles';
 function openPluginDb(): Promise<IDBDatabase>{
-  return new Promise((res,rej)=>{ const r=indexedDB.open(PLUGIN_DB,1); r.onupgradeneeded=()=>{ const db=r.result; if(!db.objectStoreNames.contains(PLUGIN_STORE)) db.createObjectStore(PLUGIN_STORE,{keyPath:'id'}); }; r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+  return new Promise((res,rej)=>{ const r=indexedDB.open(PLUGIN_DB,2); r.onupgradeneeded=()=>{ const db=r.result; if(!db.objectStoreNames.contains(PLUGIN_STORE)) db.createObjectStore(PLUGIN_STORE,{keyPath:'id'}); if(!db.objectStoreNames.contains(PLUGIN_HANDLE_STORE)) db.createObjectStore(PLUGIN_HANDLE_STORE,{keyPath:'id'}); }; r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+}
+
+async function savePluginFolderHandle(handle:any){
+  const db=await openPluginDb();
+  await new Promise<void>((res,rej)=>{ const tx=db.transaction(PLUGIN_HANDLE_STORE,'readwrite'); tx.objectStore(PLUGIN_HANDLE_STORE).put({id:'default', handle}); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); });
+  db.close();
+}
+async function getPluginFolderHandle(): Promise<any|null>{
+  const db=await openPluginDb();
+  const out = await new Promise<any>((res,rej)=>{ const tx=db.transaction(PLUGIN_HANDLE_STORE,'readonly'); const req=tx.objectStore(PLUGIN_HANDLE_STORE).get('default'); req.onsuccess=()=>res(req.result||null); req.onerror=()=>rej(req.error); });
+  db.close();
+  return out?.handle || null;
 }
 async function savePluginSlot(slot: PluginSlot){ const db=await openPluginDb(); await new Promise<void>((res,rej)=>{ const tx=db.transaction(PLUGIN_STORE,'readwrite'); tx.objectStore(PLUGIN_STORE).put(slot); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); db.close(); }
 async function listPluginSlots(): Promise<PluginSlot[]>{ const db=await openPluginDb(); const out = await new Promise<PluginSlot[]>((res,rej)=>{ const tx=db.transaction(PLUGIN_STORE,'readonly'); const req=tx.objectStore(PLUGIN_STORE).getAll(); req.onsuccess=()=>res((req.result||[]) as PluginSlot[]); req.onerror=()=>rej(req.error); }); db.close(); return out; }
@@ -1146,6 +1158,7 @@ async function openPluginManager(){
   (document.getElementById('pluginMgrClose') as HTMLButtonElement).onclick=close;
   (document.getElementById('pluginMgrImport') as HTMLButtonElement).onclick=()=> (document.getElementById('pluginInput') as HTMLInputElement).click();
   (document.getElementById('pluginMgrFolder') as HTMLButtonElement | null)?.addEventListener('click', ()=>{ void pickPluginFolder(); });
+  (document.getElementById('pluginMgrReconnectFolder') as HTMLButtonElement | null)?.addEventListener('click', ()=>{ void reconnectPluginFolder(true); });
   (document.getElementById('pluginMgrOpenHome') as HTMLButtonElement | null)?.addEventListener('click', async ()=>{
     const api=(window as any).funEdit?.plugins; if(!api?.openHome){ statusEl.textContent='Open Plugins Folder is available in Electron.'; return; }
     const dir = await api.openHome(); statusEl.textContent = `Opened plugins folder: ${dir}`;
@@ -1265,25 +1278,44 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
   statusEl.textContent = `Loaded plugin: ${manifest.name} (${manifest.id})`;
 }
 
+async function loadPluginFolderHandle(dir:any, persist=true){
+  const files: File[] = [];
+  for await (const entry of (dir as any).values()){
+    if(entry?.kind === 'file'){
+      const f = await entry.getFile();
+      if(/\.(json|wasm|js|mjs|png|presets\.json)$/i.test(f.name) || f.name.toLowerCase().includes('presets')) files.push(f);
+    }
+  }
+  if(!files.length){ statusEl.textContent = 'No plugin files found in selected folder.'; return; }
+  statusEl.textContent = `Loading ${files.length} file(s) from plugin folder...`;
+  await loadPluginPackageFiles(files, true);
+  if(persist){ try { await savePluginFolderHandle(dir); } catch(e){ console.warn('savePluginFolderHandle failed', e); } }
+}
+
 async function pickPluginFolder(){
   const picker = (window as any).showDirectoryPicker;
   if(!picker){ statusEl.textContent = 'Folder picker not supported in this browser. Use Import Package (.zip/files) instead.'; return; }
   try {
     statusEl.textContent = 'Select a plugin folder...';
     const dir = await picker();
-    const files: File[] = [];
-    for await (const entry of (dir as any).values()){
-      if(entry?.kind === 'file'){
-        const f = await entry.getFile();
-        if(/\.(json|wasm|js|mjs|png|presets\.json)$/i.test(f.name) || f.name.toLowerCase().includes('presets')) files.push(f);
-      }
-    }
-    if(!files.length){ statusEl.textContent = 'No plugin files found in selected folder.'; return; }
-    statusEl.textContent = `Loading ${files.length} file(s) from folder...`;
-    await loadPluginPackageFiles(files, true);
+    await loadPluginFolderHandle(dir, true);
   } catch(e:any){
     if(e?.name !== 'AbortError') statusEl.textContent = `Folder import failed: ${e?.message||e}`;
   }
+}
+
+async function reconnectPluginFolder(promptUser=false){
+  const dir = await getPluginFolderHandle().catch(()=>null);
+  if(!dir){ if(promptUser) statusEl.textContent = 'No saved plugin folder. Use Import Folder... first.'; return; }
+  try {
+    const perm = await (dir as any).queryPermission?.({mode:'read'});
+    if(perm === 'granted'){ await loadPluginFolderHandle(dir,false); return; }
+    if(promptUser){
+      const req = await (dir as any).requestPermission?.({mode:'read'});
+      if(req === 'granted'){ await loadPluginFolderHandle(dir,false); return; }
+    }
+    if(promptUser) statusEl.textContent = 'Plugin folder permission was not granted.';
+  } catch(e:any){ if(promptUser) statusEl.textContent = `Reconnect plugin folder failed: ${e?.message||e}`; }
 }
 
 function wirePluginDrop(){
@@ -1541,6 +1573,6 @@ async function loadBuiltinPluginManifests(){
 }
 const masterKnob=document.getElementById('masterKnob') as any
 if(masterKnob){ const onMaster=(e:any)=>{ masterGain = Math.max(0,Math.min(1.5,(Number(e?.detail?.value ?? masterKnob.value ?? 100))/100)); statusEl.textContent = `Master ${Math.round(masterGain*100)}%`; if(viewMode==='mixer') renderMixer(); }; masterKnob.addEventListener('input', onMaster); masterKnob.addEventListener('change', onMaster); }
-draw(); refreshList(); tick(); loadWasm(); void loadBuiltinPluginManifests(); void loadPluginSlotsFromDb(); void loadElectronPluginHome(); renderBookmarks(); wirePluginDrop();
+draw(); refreshList(); tick(); loadWasm(); void loadBuiltinPluginManifests(); void loadPluginSlotsFromDb(); void loadElectronPluginHome(); void reconnectPluginFolder(false); renderBookmarks(); wirePluginDrop();
 
 
