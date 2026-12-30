@@ -3,6 +3,8 @@
     "gain.json",
     "toneboost.json",
     "softclip.json",
-    "echo.json"
+    "echo.json",
+    "jwa-java-gain.json",
+    "jwa-kotlin-gain.json"
   ]
 }

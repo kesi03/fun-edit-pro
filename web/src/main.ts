@@ -1260,7 +1260,15 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
       URL.revokeObjectURL(url);
     } catch(e:any){ statusEl.textContent = `JS plugin load failed: ${e?.message||e}`; }
   }
-  if(wasmBytes && !jsProcess){ try { instance = await WebAssembly.instantiate(wasmBytes, {} as any); } catch(e:any){ statusEl.textContent = `WASM plugin loaded manifest but failed to instantiate: ${e?.message||e}`; } }
+  if(wasmBytes && !jsProcess){
+    const stub = () => 0;
+    const makeImports = () => new Proxy({}, { get: (_t, mod) => new Proxy({}, { get: () => stub }) });
+    try { instance = await WebAssembly.instantiate(wasmBytes, {} as any); }
+    catch {
+      try { instance = await WebAssembly.instantiate(wasmBytes, makeImports() as any); }
+      catch(e:any){ statusEl.textContent = `WASM plugin loaded manifest but failed to instantiate: ${e?.message||e}`; }
+    }
+  }
   const jsState: any = {};
   const effect: BuiltInEffect = {
     manifest,
@@ -1268,9 +1276,22 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
     process: (channels, params, ctx) => {
       if(jsProcess){ try { jsProcess({ channels, params, sampleRate: ctx.sampleRate, context: ctx, state: jsState }); return; } catch(e){ console.warn('js plugin process failed', e); } }
       const exp:any = instance?.instance?.exports as any;
-      if(exp && exp.memory){
-        const api = typeof exp.fun_plugin_api_version === 'function' ? Number(exp.fun_plugin_api_version()) : 1;
+      if(exp){
         const gainDb = Number(params.gainDb ?? 0);
+        // scalar per-sample ABI (prototype for JVM/JWebAssembly/NetWasm exports)
+        const scalar = exp.fun_process_sample || exp.processSample || exp.ProcessSample || exp.gain_process_sample;
+        if(typeof scalar === 'function'){
+          for(const d of channels){
+            for(let i=0;i<d.length;i++) d[i] = Number(scalar(d[i], gainDb));
+          }
+          return;
+        }
+        if(!exp.memory){
+          const g = Math.pow(10, gainDb/20);
+          for(const d of channels) for(let i=0;i<d.length;i++) d[i]*=g;
+          return;
+        }
+        const api = typeof exp.fun_plugin_api_version === 'function' ? Number(exp.fun_plugin_api_version()) : 1;
         // JVM/JWebAssembly-friendly buffer ABI: getBufferPtr()/getBufferLen() + processBuffer(len,sr,ch,gainDb)
         const getBufPtr = exp.getBufferPtr || exp.get_buffer_ptr || exp.bufferPtr;
         const getBufLen = exp.getBufferLen || exp.get_buffer_len || exp.bufferLen;
@@ -1325,14 +1346,6 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
               catch { d.set(new Float32Array(exp.memory.buffer, 0, len)); }
               if(freeFn && alloc) { try { freeFn(ptr,len); } catch { try { freeFn(ptr,len*4); } catch {} } }
             }
-          }
-          return;
-        }
-        // scalar per-sample ABI (prototype for JVM/JWebAssembly/NetWasm exports)
-        const scalar = exp.fun_process_sample || exp.processSample || exp.ProcessSample || exp.gain_process_sample;
-        if(typeof scalar === 'function'){
-          for(const d of channels){
-            for(let i=0;i<d.length;i++) d[i] = Number(scalar(d[i], gainDb));
           }
           return;
         }
