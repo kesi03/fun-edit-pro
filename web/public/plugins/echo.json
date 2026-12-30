@@ -1,0 +1,42 @@
+{
+  "id": "fun.echo.delay",
+  "name": "Echo Delay",
+  "version": "1.0.0",
+  "author": "FunEdit",
+  "category": "Delay/Echo",
+  "description": "Simple stereo-friendly delay/echo prototype (JS). Good for send/return routing tests.",
+  "abi": "fun-js-v1",
+  "module": "echo.js",
+  "icon": "echo.png",
+  "presets": "echo.presets.json",
+  "params": [
+    {
+      "id": "delayMs",
+      "name": "Delay",
+      "type": "float",
+      "min": 10,
+      "max": 1200,
+      "default": 350,
+      "step": 1,
+      "unit": "ms"
+    },
+    {
+      "id": "feedback",
+      "name": "Feedback",
+      "type": "float",
+      "min": 0,
+      "max": 0.95,
+      "default": 0.35,
+      "step": 0.01
+    },
+    {
+      "id": "mix",
+      "name": "Mix",
+      "type": "float",
+      "min": 0,
+      "max": 1,
+      "default": 0.35,
+      "step": 0.01
+    }
+  ]
+}

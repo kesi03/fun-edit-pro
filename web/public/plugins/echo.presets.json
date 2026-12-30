@@ -1,0 +1,29 @@
+{
+  "pluginId": "fun.echo.delay",
+  "presets": [
+    {
+      "name": "Default",
+      "values": {
+        "delayMs": 350,
+        "feedback": 0.35,
+        "mix": 0.35
+      }
+    },
+    {
+      "name": "Slapback",
+      "values": {
+        "delayMs": 120,
+        "feedback": 0.15,
+        "mix": 0.25
+      }
+    },
+    {
+      "name": "Long Echo",
+      "values": {
+        "delayMs": 800,
+        "feedback": 0.5,
+        "mix": 0.3
+      }
+    }
+  ]
+}

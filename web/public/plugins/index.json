@@ -2,6 +2,7 @@
   "plugins": [
     "gain.json",
     "toneboost.json",
-    "softclip.json"
+    "softclip.json",
+    "echo.json"
   ]
 }

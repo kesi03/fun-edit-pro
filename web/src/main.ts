@@ -1212,11 +1212,12 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
     } catch(e:any){ statusEl.textContent = `JS plugin load failed: ${e?.message||e}`; }
   }
   if(wasmBytes && !jsProcess){ try { instance = await WebAssembly.instantiate(wasmBytes, {} as any); } catch(e:any){ statusEl.textContent = `WASM plugin loaded manifest but failed to instantiate: ${e?.message||e}`; } }
+  const jsState: any = {};
   const effect: BuiltInEffect = {
     manifest,
     presets: presets.length?presets:[{name:'Default',values:{}}],
     process: (channels, params, ctx) => {
-      if(jsProcess){ try { jsProcess({ channels, params, sampleRate: ctx.sampleRate, context: ctx }); return; } catch(e){ console.warn('js plugin process failed', e); } }
+      if(jsProcess){ try { jsProcess({ channels, params, sampleRate: ctx.sampleRate, context: ctx, state: jsState }); return; } catch(e){ console.warn('js plugin process failed', e); } }
       const exp:any = instance?.instance?.exports as any;
       if(exp && exp.memory){
         const api = typeof exp.fun_plugin_api_version === 'function' ? Number(exp.fun_plugin_api_version()) : 1;
@@ -1236,7 +1237,26 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
           }
           return;
         }
-        // v1/v2 C-style ABI (buffer in linear memory)
+        // v2 interleaved buffer ABI: fun_process(inPtr, outPtr, frames, sampleRate, channels) -> void
+        const processV2 = exp.fun_process_v2;
+        if((api >= 2 || typeof processV2 === 'function') && (typeof processV2 === 'function' || typeof exp.fun_process === 'function') && typeof (exp.fun_alloc||exp.alloc) === 'function'){
+          const fn = processV2 || exp.fun_process;
+          const alloc = exp.fun_alloc || exp.alloc;
+          const freeFn = exp.fun_free || exp.free;
+          const frames = channels[0]?.length || 0;
+          const chCount = channels.length || 1;
+          const inPtr = alloc(frames * chCount * 4);
+          const outPtr = alloc(frames * chCount * 4);
+          // interleave
+          const inMem = new Float32Array(exp.memory.buffer, inPtr, frames * chCount);
+          for(let c=0;c<chCount;c++){ const d=channels[c]; for(let i=0;i<frames;i++) inMem[i*chCount+c]=d[i]||0; }
+          try { fn(inPtr, outPtr, frames, ctx.sampleRate, chCount, gainDb); } catch { fn(inPtr, outPtr, frames, ctx.sampleRate, chCount); }
+          const outMem = new Float32Array(exp.memory.buffer, outPtr, frames * chCount);
+          for(let c=0;c<chCount;c++){ const d=channels[c]; for(let i=0;i<frames;i++) d[i]=outMem[i*chCount+c]||0; }
+          if(freeFn){ try{freeFn(inPtr, frames*chCount*4);}catch{} try{freeFn(outPtr, frames*chCount*4);}catch{} }
+          return;
+        }
+        // v1 C-style ABI (buffer in linear memory)
         const processFn = exp.fun_process || exp.process;
         const processGainFn = exp.fun_process_gain || exp.process_gain;
         if(typeof processFn === 'function' || typeof processGainFn === 'function'){
@@ -1257,7 +1277,6 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
               if(freeFn && alloc) { try { freeFn(ptr,len); } catch { try { freeFn(ptr,len*4); } catch {} } }
             }
           }
-          void api;
           return;
         }
         // scalar per-sample ABI (prototype for JVM/JWebAssembly/NetWasm exports)
