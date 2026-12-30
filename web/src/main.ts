@@ -1242,6 +1242,21 @@ async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], 
       const url = URL.createObjectURL(new Blob([jsCode], {type:'text/javascript'}));
       const mod:any = await import(/* @vite-ignore */ url);
       jsProcess = (mod.process || mod.default?.process || mod.default || null) as any;
+      // NetWasm JsModule support: module exports open() -> instance with ProcessSample/processSample
+      if(!jsProcess && typeof mod.open === 'function'){
+        const inst:any = await mod.open({ stdout: (l:string)=>console.log('[netwasm]',l), stderr: (l:string)=>console.warn('[netwasm]',l) });
+        const fn = inst?.processSample || inst?.ProcessSample || inst?.fun_process_sample;
+        if(typeof fn === 'function'){
+          jsProcess = ({channels, params}:any) => {
+            const gainDb = Number(params?.gainDb ?? 0);
+            for (const ch of channels) for (let i=0;i<ch.length;i++) ch[i] = Number(fn(ch[i], gainDb));
+          };
+        } else {
+          // Generic: if instance has process(channels, params) style method
+          const mproc = inst?.process;
+          if(typeof mproc === 'function') jsProcess = (args:any)=>mproc(args);
+        }
+      }
       URL.revokeObjectURL(url);
     } catch(e:any){ statusEl.textContent = `JS plugin load failed: ${e?.message||e}`; }
   }
