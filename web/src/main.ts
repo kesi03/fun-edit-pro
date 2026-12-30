@@ -559,7 +559,7 @@ function renderMixer(){
           <line x1="90" y1="76" x2="58" y2="40" stroke="#c22" stroke-width="2"></line>
           <circle cx="90" cy="76" r="6" fill="#222"></circle>
         </svg>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;justify-items:center">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;justify-items:center;margin-top:8px">
         <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="thresholdDb" value="-18" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>THRESH</div></div>
         <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="ratio" value="4" min="1" max="20" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>RATIO</div></div>
         <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>MAKEUP</div></div>
