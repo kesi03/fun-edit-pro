@@ -190,7 +190,8 @@ function renderMixdown(): AudioBuffer {
       for (let ch=0; ch<2; ch++) {
         const dst = out.getChannelData(ch)
         const src = c.buffer.getChannelData(Math.min(ch, c.buffer.numberOfChannels-1))
-        const g = (ch===0 ? lg : rg) * masterGain;
+        const mg = masterGain * (ch===0 ? (masterPan<=0?1:1-masterPan) : (masterPan>=0?1:1+masterPan));
+        const g = (ch===0 ? lg : rg) * mg;
         for (let i=0; i<src.length && start+i < dst.length; i++) dst[start+i] += src[i] * g
       }
     }
@@ -550,11 +551,13 @@ function renderMixer(){
     </div>`;
   }).join('');
 
+  const masterPanText = masterPan===0 ? 'PAN C' : (masterPan<0 ? `PAN L ${Math.abs(Math.round(masterPan*100))}` : `PAN R ${Math.round(masterPan*100)}`);
+  const masterPanA = masterPan*135;
   const master = `
     <div style="width:240px;min-width:240px;background:#a9acae;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
       <div style="background:#d65f5f;padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">MASTER</div>
-      ${sec('m-input','INPUT',`<div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>MASTER GAIN</span><span>${Math.round(masterGain*100)}%</span></div>
-        <input data-mix="master" type="range" min="0" max="1.5" step="0.01" value="${masterGain}" style="width:100%">`,'#d2d4d5')}
+      ${sec('m-input','INPUT',`<div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${Math.round(masterGain*100)}%</span></div>
+        <div style="display:flex;justify-content:center;padding:4px 0"><audio-ui-knob data-mix="mastergainknob" value="${Math.round(masterGain*100)}" min="0" max="150" step="1" size="sm"></audio-ui-knob></div>`,'#d2d4d5')}
       ${sec('m-comp','DYNAMICS',`<div style="font-size:9px;font-weight:700;margin-bottom:6px;color:#333">COMPRESSOR</div>
         <svg viewBox="0 0 180 82" style="display:block;width:100%;max-width:180px;height:82px;margin:0 auto 16px;background:#f3ead0;border:2px solid #555;border-radius:4px;box-sizing:border-box">
           <path d="M25 56 Q90 8 155 56" fill="none" stroke="#333" stroke-width="2"></path>
@@ -568,14 +571,29 @@ function renderMixer(){
         <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.compressor" data-param="makeupDb" value="0" min="-12" max="24" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>MAKEUP</div></div>
         <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.hardlimit" data-param="thresholdDb" value="-1" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-6px -10px -10px -10px"></audio-ui-knob><div>LIMIT</div></div>
       </div>
-      <div style="display:flex;gap:4px;justify-content:center;margin-top:8px"><button data-openfx="cep.compressor" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">COMP</button><button data-openfx="cep.hardlimit" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LIMIT</button></div>`,'#d7d9da')}
+      <div style="display:flex;gap:4px;justify-content:center;margin-top:8px"><button data-openfx="cep.compressor" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">COMP</button><button data-openfx="cep.hardlimit" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LIMIT</button></div>
+        <div style="font-size:9px;font-weight:700;margin:10px 0 6px;color:#333">GATE / EXPANDER</div>
+        <div style="display:flex;gap:14px;justify-content:space-around;align-items:flex-start;padding:2px 4px">
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noisegate" data-param="thresholdDb" value="-40" min="-90" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">THRESH</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222;min-width:56px"><audio-ui-knob data-fxopen="cep.noise_reduction" data-param="attenDb" value="-20" min="-60" max="0" step="1" size="xs" style="transform:scale(0.72);transform-origin:top center;margin:-4px -8px -8px -8px"></audio-ui-knob><div style="margin-top:2px">RANGE</div></div>
+        </div>
+        <div style="display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap">
+          <button data-openfx="cep.noisegate" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">GATE</button>
+          <button data-openfx="cep.noise_reduction" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">DENOISE</button>
+        </div>`,'#d7d9da')}
       ${sec('m-eq','EQ',`<div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap"><button data-openfx="cep.eq3" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">3-BAND</button><button data-openfx="cep.parametric_eq" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">PARA</button><button data-eqgraph="1" style="padding:3px 6px;font-size:8px;background:#111;color:#9f9;font-weight:700;border:1px solid #555">GRAPH</button></div>`,'#cfd2d3')}
+      ${sec('m-sends','FX SENDS',`<div style="font-size:10px;color:#555;font-style:italic">No sends on master</div>`,'#c5c8c9')}
       ${sec('m-ins','INSERTS',`<div data-insert="master" data-slot="0" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px;cursor:pointer">+ Add effect</div>
         <div data-insert="master" data-slot="1" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;cursor:pointer">+ Add effect</div>`,'#bfc2c3')}
       ${sec('m-ret','FX RETURNS',[1,2,3,4,5,6,7,8].map(n=>`<div style="display:flex;align-items:center;gap:6px;font-size:9px;margin-bottom:6px"><span style="width:10px">${n}</span><div style="flex:1;background:#e7e7e7;border:1px solid #888;padding:3px">Return ${n}</div><div style="width:18px;height:18px;border-radius:50%;background:#555;border:2px solid #333"></div></div>`).join(''),'#bfc2c3')}
       <div style="margin-top:auto;padding:10px 8px;background:#9ea2a5;display:flex;flex-direction:column;align-items:center;gap:8px">
-        <div style="font-size:10px;font-weight:700">PAN C</div>
-        <div style="width:34px;height:34px;border-radius:50%;background:#444;border:3px solid #222"></div>
+        <div style="font-size:10px;font-weight:700">${masterPanText}</div>
+        <div style="position:relative;width:72px;height:60px">
+          <div style="position:absolute;left:2px;top:8px;width:68px;height:34px;border:1px solid #777;background:linear-gradient(#b6babc,#8f9498);border-radius:3px"></div>
+          <div style="position:absolute;left:35px;top:6px;width:2px;height:38px;background:#555"></div>
+          <div style="position:absolute;left:20px;top:14px;width:32px;height:32px;border-radius:50%;background:#444;border:3px solid #222;box-sizing:border-box;transform:rotate(${masterPanA}deg);display:flex;justify-content:center"><div style="width:3px;height:10px;background:#fff"></div></div>
+        </div>
+        <input data-mix="masterpan" type="range" min="-1" max="1" step="0.01" value="${masterPan}" style="width:100%">
         <div style="display:flex;gap:6px">
           <button style="padding:4px 8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">DIM</button>
           <button style="padding:4px 8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">MUTE</button>
@@ -596,8 +614,9 @@ function renderMixer(){
   el.querySelectorAll('[data-mix="pan"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
   el.querySelectorAll('[data-mix="mute"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].mute=!tracks[i].mute; renderMixer(); refreshList(); draw(); }));
   el.querySelectorAll('[data-mix="solo"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].solo=!tracks[i].solo; renderMixer(); refreshList(); draw(); }));
-  const m = el.querySelector('[data-mix="master"]') as HTMLInputElement|null;
-  if(m) m.addEventListener('input', ()=>{ masterGain=parseFloat(m.value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); });
+  el.querySelectorAll('[data-mix="master"]').forEach(m=>m.addEventListener('input', ()=>{ masterGain=parseFloat((m as HTMLInputElement).value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }));
+  el.querySelectorAll('[data-mix="mastergainknob"]').forEach(inp=>{ const h=(e:any)=>{ const v=Number(e?.detail?.value ?? (inp as any).value ?? 100); masterGain=Math.max(0,Math.min(1.5,v/100)); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
+  el.querySelectorAll('[data-mix="masterpan"]').forEach(inp=>inp.addEventListener('input', ()=>{ masterPan=parseFloat((inp as HTMLInputElement).value); renderMixer(); }));
   el.querySelectorAll('[data-mixsec]').forEach(btn=>btn.addEventListener('click', ()=>{ const id=(btn as HTMLElement).dataset.mixsec!; mixerCollapsed[id]=!mixerCollapsed[id]; renderMixer(); }));
   el.querySelectorAll('[data-insert]').forEach(slot=>slot.addEventListener('click', ()=>{ const raw=(slot as HTMLElement).dataset.insert; if(raw!=='master'){ selectedTrack=Number(raw); refreshList(); } const fx=getEffectById('cep.compressor') || loadedPlugins[0]; if(fx) showEffectDialog(fx); statusEl.textContent = raw==='master' ? 'Master insert: choose an effect (applies to selected clip for now).' : 'Insert slot: choose an effect (applies to selected clip/track workflow for now).'; }));
   el.querySelectorAll('[data-send="level"]').forEach(inp=>{ const h=(e:any)=>{ const i=Number((inp as HTMLElement).dataset.i); const n=Number((inp as HTMLElement).dataset.n); ensureSends(i)[n].level=Math.max(0,Math.min(1,Number(e?.detail?.value ?? (inp as any).value ?? 0)/100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
@@ -639,6 +658,7 @@ let draggingSel=false
 let draggingClip: {track:number,index:number,offset:number,mode:'move'|'trimL'|'trimR',origStart:number,origBuf:AudioBuffer} | null = null
 let snapEnabled = true
 let masterGain = 1
+let masterPan = 0
 const mixerCollapsed: Record<string, boolean> = {}
 const trackSends: Record<number, {level:number;pre:boolean;active:boolean}[]> = {}
 function ensureSends(i:number){ if(!trackSends[i]) trackSends[i]=Array.from({length:8},()=>({level:0,pre:true,active:false})); while(trackSends[i].length<8) trackSends[i].push({level:0,pre:true,active:false}); return trackSends[i]; }
