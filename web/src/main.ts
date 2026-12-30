@@ -310,6 +310,7 @@ function refreshList() {
   })
   trackList.querySelectorAll('input[data-act="gain"]').forEach(inp=>{ inp.addEventListener('input', (e)=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].gain=parseFloat((inp as HTMLInputElement).value); const span=(inp as HTMLElement).nextElementSibling as HTMLElement|null; if(span) span.textContent=tracks[i].gain.toFixed(2); }); inp.addEventListener('click',(e)=>e.stopPropagation()); })
   trackList.querySelectorAll('input[data-act="pan"]').forEach(inp=>{ inp.addEventListener('input', (e)=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); const span=(inp as HTMLElement).nextElementSibling as HTMLElement|null; if(span) span.textContent=tracks[i].pan.toFixed(2); }); inp.addEventListener('click',(e)=>e.stopPropagation()); })
+  if(viewMode==='mixer') renderMixer();
 }
 
 async function importFile(file: File) {
@@ -405,9 +406,46 @@ document.getElementById('trimBtn')!.addEventListener('click', ()=>{
   pausedAt=0; markerStart=0; markerEnd=e-s; markerLoopEnd=null; stop(); refreshList(); draw(); updateMarkerReadout(); statusEl.textContent='Trimmed to selection.'
 })
 document.getElementById('rewBtn')!.addEventListener('click', ()=>{ pausedAt=0; stop(); draw(); statusEl.textContent='Rewound.' })
+function renderMixer(){
+  const el=document.getElementById('mixerView') as HTMLDivElement;
+  if(!el) return;
+  const strips = tracks.map((t,i)=>`
+    <div style="width:120px;min-width:120px;background:#1c2430;border:1px solid #44566f;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:8px;align-items:center">
+      <div style="font-weight:600;font-size:12px;color:#dce8f7;text-align:center">${i+1}. ${t.name}</div>
+      <div style="font-size:11px;color:#9fb0c7">Pan</div>
+      <input data-mix="pan" data-i="${i}" type="range" min="-1" max="1" step="0.01" value="${t.pan}" style="width:90px">
+      <div style="font-size:11px;color:#9fb0c7">Vol</div>
+      <input data-mix="gain" data-i="${i}" type="range" min="0" max="1.5" step="0.01" value="${t.gain}" style="writing-mode:vertical-lr;direction:rtl;height:140px;width:24px">
+      <div style="font-size:11px;color:#9fffb3">${Math.round(t.gain*100)}%</div>
+      <div style="display:flex;gap:6px">
+        <button data-mix="mute" data-i="${i}" style="padding:4px 6px;background:${t.mute?'#7a3a3a':'#2f3d52'}">M</button>
+        <button data-mix="solo" data-i="${i}" style="padding:4px 6px;background:${t.solo?'#7a6a2a':'#2f3d52'}">S</button>
+      </div>
+      <div style="width:100%;height:10px;background:#0b0f14;border:1px solid #445"><div style="height:100%;width:${Math.min(100,Math.round(t.gain*66))}%;background:linear-gradient(90deg,#2ecc71,#f1c40f,#e74c3c)"></div></div>
+    </div>`).join('');
+  const master = `
+    <div style="width:140px;min-width:140px;background:#202833;border:2px solid #7a8ea8;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:8px;align-items:center">
+      <div style="font-weight:700;font-size:12px;color:#fff;text-align:center">MASTER</div>
+      <div style="font-size:11px;color:#9fb0c7">Output</div>
+      <input data-mix="master" type="range" min="0" max="1.5" step="0.01" value="${masterGain}" style="writing-mode:vertical-lr;direction:rtl;height:160px;width:28px">
+      <div style="font-size:11px;color:#9fffb3">${Math.round(masterGain*100)}%</div>
+      <div style="width:100%;height:10px;background:#0b0f14;border:1px solid #556"><div style="height:100%;width:${Math.min(100,Math.round(masterGain*66))}%;background:linear-gradient(90deg,#2ecc71,#f1c40f,#e74c3c)"></div></div>
+    </div>`;
+  el.innerHTML = `<div style="display:flex;gap:10px;align-items:stretch;min-height:320px">${strips}${master}</div>`;
+  el.querySelectorAll('[data-mix="gain"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].gain=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
+  el.querySelectorAll('[data-mix="pan"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); refreshList(); }));
+  el.querySelectorAll('[data-mix="mute"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].mute=!tracks[i].mute; renderMixer(); refreshList(); draw(); }));
+  el.querySelectorAll('[data-mix="solo"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].solo=!tracks[i].solo; renderMixer(); refreshList(); draw(); }));
+  const m = el.querySelector('[data-mix="master"]') as HTMLInputElement|null;
+  if(m) m.addEventListener('input', ()=>{ masterGain=parseFloat(m.value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); });
+}
+
 async function syncWaveSurfer(){
   const container = document.getElementById('waveSurfer') as HTMLDivElement
   const canvasEl = document.getElementById('waveCanvas') as HTMLCanvasElement
+  const mixer = document.getElementById('mixerView') as HTMLDivElement
+  if (viewMode === 'mixer') { container.style.display='none'; canvasEl.style.display='none'; mixer.style.display='block'; renderMixer(); return }
+  mixer.style.display='none'
   if (viewMode !== 'edit') { container.style.display='none'; canvasEl.style.display='block'; return }
   container.style.display='block'; canvasEl.style.display='none'
   const clip = selectedClip()
@@ -424,9 +462,10 @@ async function syncWaveSurfer(){
     wsClipName = clip.name + ':' + clip.buffer.length
   }
 }
-const viewLabel = ()=>{ const el=document.getElementById('viewLabel'); if(el) el.textContent = viewMode==='multitrack' ? 'Multitrack View (WASM DSP)' : 'Edit View (waveform)'; void syncWaveSurfer() }
+const viewLabel = ()=>{ const el=document.getElementById('viewLabel'); if(el) el.textContent = viewMode==='multitrack' ? 'Multitrack View (WASM DSP)' : (viewMode==='mixer' ? 'Mixer View (Channels + Master)' : 'Edit View (waveform)'); void syncWaveSurfer() }
 document.getElementById('editViewBtn')!.addEventListener('click', ()=>{ viewMode='edit'; viewLabel(); draw() })
 document.getElementById('multiViewBtn')!.addEventListener('click', ()=>{ viewMode='multitrack'; viewLabel(); draw() })
+document.getElementById('mixerViewBtn')!.addEventListener('click', ()=>{ viewMode='mixer'; viewLabel(); draw() })
 function canvasTime(e:MouseEvent){ const rect=canvas.getBoundingClientRect(); const x=e.clientX-rect.left; return Math.max(0, scrollSec + (x/zoomPxPerSec)) }
 let draggingSel=false
 let draggingClip: {track:number,index:number,offset:number,mode:'move'|'trimL'|'trimR',origStart:number,origBuf:AudioBuffer} | null = null
@@ -692,7 +731,7 @@ function effectCategories(){
 const menus: Record<string,string[]> = {
   file: ['New Session','Open/Import','Save/Export WAV','Save Selection as WAV','Save Project (.json)','Load Project (.json)','Load Plugin Package (.json+.wasm+.png+.presets)'],
   edit: ['Undo','Redo','Cut','Copy','Paste','Paste Mix','Delete Selection','Trim to Selection','Insert Silence','Mixdown to New Track','Crossfade Overlap (last 2 clips)','Set Start','Set End','Set Loop End'],
-  view: ['Edit View','Multitrack View','Zoom In','Zoom Out','Zoom to Fit','Go to Start','Go to End','Select All'],
+  view: ['Edit View','Multitrack View','Mixer View','Zoom In','Zoom Out','Zoom to Fit','Go to Start','Go to End','Select All'],
   effects: ['__EFFECTS__'],
   generate: ['Silence','Tone...','Noise...','DTMF (next)'],
   favorites: ['(favorites next)'],
@@ -841,6 +880,7 @@ document.querySelectorAll('.menu-item').forEach(el=>{
         if(txt.includes('Trim to Selection')) (document.getElementById('trimBtn') as HTMLButtonElement).click()
         if(txt==='Edit View') (document.getElementById('editViewBtn') as HTMLButtonElement).click()
         if(txt==='Multitrack View') (document.getElementById('multiViewBtn') as HTMLButtonElement).click()
+        if(txt==='Mixer View') (document.getElementById('mixerViewBtn') as HTMLButtonElement).click()
         if(txt==='Set Start') (document.getElementById('setStartBtn') as HTMLButtonElement).click()
         if(txt==='Set End') (document.getElementById('setEndBtn') as HTMLButtonElement).click()
         if(txt==='Set Loop End') (document.getElementById('setLoopEndBtn') as HTMLButtonElement).click()
