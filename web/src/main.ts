@@ -1120,7 +1120,7 @@ function showEffectDialog(effect: BuiltInEffect){
   (document.getElementById('fxPreview') as HTMLButtonElement).onclick = ()=>{ const vals=collect(); for(const [k,v] of Object.entries(vals)) fxParamState[fxKey(activeFxScope,effect.manifest.id,k)]=v as any; applyEffect(effect, vals); renderMixer(); };
 }
 
-type PluginSlot = { id:string; manifest:PluginManifest; presets:Preset[]; wasm?:ArrayBuffer; icon?:ArrayBuffer; iconName?:string; presetsName?:string; wasmName?:string; source:'indexeddb'|'import' };
+type PluginSlot = { id:string; manifest:PluginManifest; presets:Preset[]; wasm?:ArrayBuffer; icon?:ArrayBuffer; iconName?:string; presetsName?:string; wasmName?:string; jsCode?:string; jsName?:string; source:'indexeddb'|'import' };
 const PLUGIN_DB='fun-edit-pro'; const PLUGIN_STORE='plugin-slots';
 function openPluginDb(): Promise<IDBDatabase>{
   return new Promise((res,rej)=>{ const r=indexedDB.open(PLUGIN_DB,1); r.onupgradeneeded=()=>{ const db=r.result; if(!db.objectStoreNames.contains(PLUGIN_STORE)) db.createObjectStore(PLUGIN_STORE,{keyPath:'id'}); }; r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
@@ -1128,15 +1128,25 @@ function openPluginDb(): Promise<IDBDatabase>{
 async function savePluginSlot(slot: PluginSlot){ const db=await openPluginDb(); await new Promise<void>((res,rej)=>{ const tx=db.transaction(PLUGIN_STORE,'readwrite'); tx.objectStore(PLUGIN_STORE).put(slot); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); db.close(); }
 async function listPluginSlots(): Promise<PluginSlot[]>{ const db=await openPluginDb(); const out = await new Promise<PluginSlot[]>((res,rej)=>{ const tx=db.transaction(PLUGIN_STORE,'readonly'); const req=tx.objectStore(PLUGIN_STORE).getAll(); req.onsuccess=()=>res((req.result||[]) as PluginSlot[]); req.onerror=()=>rej(req.error); }); db.close(); return out; }
 
-async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], wasmBytes?:ArrayBuffer, iconBytes?:ArrayBuffer, iconName?:string){
+async function registerPluginPackage(manifest:PluginManifest, presets:Preset[], wasmBytes?:ArrayBuffer, iconBytes?:ArrayBuffer, iconName?:string, jsCode?:string){
   let iconUrl: string|undefined;
   if(iconBytes) iconUrl = URL.createObjectURL(new Blob([iconBytes], {type:'image/png'}));
   let instance: WebAssembly.WebAssemblyInstantiatedSource | null = null;
-  if(wasmBytes){ try { instance = await WebAssembly.instantiate(wasmBytes, {} as any); } catch(e:any){ statusEl.textContent = `WASM plugin loaded manifest but failed to instantiate: ${e?.message||e}`; } }
+  let jsProcess: ((args:any)=>void|Promise<void>) | null = null;
+  if(jsCode){
+    try {
+      const url = URL.createObjectURL(new Blob([jsCode], {type:'text/javascript'}));
+      const mod:any = await import(/* @vite-ignore */ url);
+      jsProcess = (mod.process || mod.default?.process || mod.default || null) as any;
+      URL.revokeObjectURL(url);
+    } catch(e:any){ statusEl.textContent = `JS plugin load failed: ${e?.message||e}`; }
+  }
+  if(wasmBytes && !jsProcess){ try { instance = await WebAssembly.instantiate(wasmBytes, {} as any); } catch(e:any){ statusEl.textContent = `WASM plugin loaded manifest but failed to instantiate: ${e?.message||e}`; } }
   const effect: BuiltInEffect = {
     manifest,
     presets: presets.length?presets:[{name:'Default',values:{}}],
     process: (channels, params, ctx) => {
+      if(jsProcess){ try { jsProcess({ channels, params, sampleRate: ctx.sampleRate, context: ctx }); return; } catch(e){ console.warn('js plugin process failed', e); } }
       const exp:any = instance?.instance?.exports as any;
       if(exp && exp.memory && (typeof exp.process === 'function' || typeof exp.process_gain === 'function')){
         for(const d of channels){
@@ -1171,18 +1181,20 @@ async function loadPluginPackageFiles(files: File[], persist=true){
   if(presetsFile){ try { const pjson = JSON.parse(await presetsFile.text()); presets = pjson.presets || []; } catch {} }
   const iconFile = files.find(f=>f.name.toLowerCase().endsWith('.png')) || (manifest.icon ? byName.get(manifest.icon.toLowerCase()) : undefined);
   const wasmFile = files.find(f=>f.name.toLowerCase().endsWith('.wasm')) || (manifest.wasm ? byName.get(manifest.wasm.toLowerCase()) : undefined);
+  const jsFile = files.find(f=>f.name.toLowerCase().endsWith('.js') || f.name.toLowerCase().endsWith('.mjs')) || ((manifest as any).module ? byName.get(String((manifest as any).module).toLowerCase()) : undefined);
   const wasmBytes = wasmFile ? await wasmFile.arrayBuffer() : undefined;
   const iconBytes = iconFile ? await iconFile.arrayBuffer() : undefined;
-  await registerPluginPackage(manifest, presets, wasmBytes, iconBytes, iconFile?.name);
+  const jsCode = jsFile ? await jsFile.text() : undefined;
+  await registerPluginPackage(manifest, presets, wasmBytes, iconBytes, iconFile?.name, jsCode);
   if(persist){
-    try { await savePluginSlot({ id: manifest.id, manifest, presets, wasm: wasmBytes, icon: iconBytes, iconName: iconFile?.name, presetsName: presetsFile?.name, wasmName: wasmFile?.name, source:'indexeddb' }); } catch(e){ console.warn('savePluginSlot failed', e); }
+    try { await savePluginSlot({ id: manifest.id, manifest, presets, wasm: wasmBytes, icon: iconBytes, iconName: iconFile?.name, presetsName: presetsFile?.name, wasmName: wasmFile?.name, jsCode, jsName: jsFile?.name, source:'indexeddb' }); } catch(e){ console.warn('savePluginSlot failed', e); }
   }
 }
 
 async function loadPluginSlotsFromDb(){
   try {
     const slots = await listPluginSlots();
-    for(const s of slots){ await registerPluginPackage(s.manifest, s.presets||[], s.wasm, s.icon, s.iconName); }
+    for(const s of slots){ await registerPluginPackage(s.manifest, s.presets||[], s.wasm, s.icon, s.iconName, (s as any).jsCode); }
     if(slots.length) statusEl.textContent = `Loaded ${slots.length} plugin slot(s)`;
   } catch(e){ console.warn('loadPluginSlotsFromDb failed', e); }
 }
