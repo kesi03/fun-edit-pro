@@ -83,7 +83,13 @@ Or a draw-command/event model:
 
 - **Auto UI**: manifest `ui.type="auto"` + `ui.groups[]` renders grouped params in the effect dialog. Param `control` hints: `slider|knob|toggle|select`.
 - **Custom UI**: manifest `ui.type="custom"` + `ui.entry="ui/index.html"` (or package HTML file) is shown in a sandboxed iframe in the effect dialog.
-- **Bridge messages** (postMessage):
+- **`window.fun` shim** (injected by host into custom UI iframe):
+  - `await window.fun.ready` — resolves when host sends ready
+  - `window.fun.params` / `window.fun.values` / `window.fun.manifest` / `window.fun.theme`
+  - `window.fun.setParam(id, value)` / `window.fun.set(id, value)`
+  - `window.fun.getValues()`
+  - `window.fun.onValues(cb)` — called with latest values (and immediately if available)
+- **Bridge messages** (postMessage, low-level):
   - host -> iframe: `fun:ready` `{manifest, params, values, theme}`, `fun:values` `{values, params}`
   - iframe -> host: `fun:setParam`/`fun:set` `{id, value}`, `fun:getParams`/`fun:getValues`
 

@@ -1583,7 +1583,19 @@ async function loadPluginPackageFiles(files: File[], persist=true){
   const pyCode = pyFile ? await pyFile.text() : undefined;
   const uiEntry = (manifest as any)?.ui?.entry || ((manifest as any)?.ui?.type === 'custom' ? 'ui/index.html' : undefined);
   const uiFile = uiEntry ? byName.get(String(uiEntry).toLowerCase().split('/').pop() || '') : (files.find(f=>f.name.toLowerCase().endsWith('.html')) || undefined);
-  const uiHtml = uiFile ? await uiFile.text() : undefined;
+  let uiHtml = uiFile ? await uiFile.text() : undefined;
+  if(uiHtml){
+    const blobFor = (name:string) => {
+      const f = byName.get(name.toLowerCase()) || files.find(x=>x.name.toLowerCase().endsWith('/'+name.toLowerCase()) || x.name.toLowerCase()===name.toLowerCase());
+      if(!f) return null;
+      return URL.createObjectURL(f);
+    };
+    uiHtml = uiHtml.replace(/(src|href)=["'](?!https?:|data:|blob:|#)([^"']+)["']/g, (m,attr,ref)=>{
+      const name = String(ref).split('/').pop() || String(ref);
+      const url = blobFor(name);
+      return url ? `${attr}="${url}"` : m;
+    });
+  }
   await registerPluginPackage(manifest, presets, wasmBytes, iconBytes, iconFile?.name, jsCode, pyCode, uiHtml);
   if(persist){
     try { await savePluginSlot({ id: manifest.id, manifest, presets, wasm: wasmBytes, icon: iconBytes, iconName: iconFile?.name, presetsName: presetsFile?.name, wasmName: wasmFile?.name, jsCode, jsName: jsFile?.name, pyCode, pyName: pyFile?.name, uiHtml, uiName: uiFile?.name, source:'indexeddb' } as any); } catch(e){ console.warn('savePluginSlot failed', e); }
