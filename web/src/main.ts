@@ -556,7 +556,7 @@ function renderMixer(){
       <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700"><span>GAIN</span><span>${Math.round(t.gain*100)}%</span></div>
       <div style="display:flex;justify-content:center;padding:4px 0"><audio-ui-knob data-mix="gainknob" data-i="${i}" value="${Math.round(t.gain*100)}" min="0" max="150" step="1" size="sm"></audio-ui-knob></div>`;
     return `
-    <div style="width:240px;min-width:240px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden">
+    <div tabindex="0" data-track-scope="track-${i}" data-trackindex="${i}" style="width:240px;min-width:240px;background:#b8bbbc;color:#111;border:1px solid #666;border-radius:3px;display:flex;flex-direction:column;overflow:hidden;outline:${selectedTrack===i?'2px solid #7ec8ff':'none'}">
       <div style="background:${color};padding:6px;font-weight:700;font-size:11px;border-bottom:1px solid #666">CHANNEL</div>
       ${sec(`t${i}-input`,'INPUT',inputSec,'#d2d4d5')}
       ${sec(`t${i}-dyn`,'DYNAMICS',`
@@ -722,6 +722,7 @@ function renderMixer(){
   el.querySelectorAll('[data-mix="pan"]').forEach(inp=>inp.addEventListener('input', ()=>{ const i=Number((inp as HTMLInputElement).dataset.i); tracks[i].pan=parseFloat((inp as HTMLInputElement).value); renderMixer(); refreshList(); }));
   el.querySelectorAll('[data-mix="mute"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].mute=!tracks[i].mute; renderMixer(); refreshList(); draw(); }));
   el.querySelectorAll('[data-mix="solo"]').forEach(btn=>btn.addEventListener('click', ()=>{ const i=Number((btn as HTMLButtonElement).dataset.i); tracks[i].solo=!tracks[i].solo; renderMixer(); refreshList(); draw(); }));
+  el.querySelectorAll('[data-trackindex]').forEach(ch=>{ ch.addEventListener('click', ()=>{ selectedTrack=Number((ch as HTMLElement).dataset.trackindex); refreshList(); renderMixer(); }); ch.addEventListener('focus', ()=>{ selectedTrack=Number((ch as HTMLElement).dataset.trackindex); }); });
   el.querySelectorAll('[data-mix="master"]').forEach(m=>m.addEventListener('input', ()=>{ masterGain=parseFloat((m as HTMLInputElement).value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }));
   el.querySelectorAll('[data-mix="mastergainknob"]').forEach(inp=>{ const h=(e:any)=>{ const v=Number(e?.detail?.value ?? (inp as any).value ?? 100); masterGain=Math.max(0,Math.min(1.5,v/100)); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }; inp.addEventListener('input',h); inp.addEventListener('change',h); });
   el.querySelectorAll('[data-mix="masterfader"]').forEach(inp=>inp.addEventListener('input', ()=>{ masterGain=parseFloat((inp as HTMLInputElement).value); renderMixer(); const mk=document.getElementById('masterKnob') as any; if(mk) mk.value = String(Math.round(masterGain*100)); }));
@@ -1258,7 +1259,18 @@ canvas.addEventListener('contextmenu', (e)=>{ e.preventDefault(); const t=canvas
 window.addEventListener('click', (e)=>{ if(!(e.target as HTMLElement).closest('#ctxMenu')) hideCtxMenu(); if(!(e.target as HTMLElement).closest('.menu-item') && !(e.target as HTMLElement).closest('#menuDropdown')) { openMenu=null; menuDropdown.style.display='none' } })
 canvas.addEventListener('wheel', (e)=>{ e.preventDefault(); if(e.ctrlKey){ zoomPxPerSec = Math.max(10, Math.min(500, zoomPxPerSec * (e.deltaY<0?1.1:0.9))); } else { scrollSec = Math.max(0, scrollSec + (e.deltaY/zoomPxPerSec)*20); } draw(); }, {passive:false})
 window.addEventListener('keydown', (e)=>{
-  const tag=(e.target as HTMLElement)?.tagName?.toLowerCase(); if(tag==='input' || tag==='textarea' || tag==='select') return;
+  const tag=(e.target as HTMLElement)?.tagName?.toLowerCase();
+  if(viewMode==='mixer' && tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !e.ctrlKey && !e.metaKey && !e.altKey){
+    if(e.key==='ArrowUp' || e.key==='ArrowDown'){
+      const i = selectedTrack;
+      if(tracks[i]){ const dir = e.key==='ArrowUp' ? 0.02 : -0.02; tracks[i].gain = Math.max(0, Math.min(1.5, +(tracks[i].gain + dir).toFixed(3))); renderMixer(); refreshList(); draw(); e.preventDefault(); return; }
+    }
+    if(e.key==='ArrowLeft' || e.key==='ArrowRight'){
+      const i = selectedTrack;
+      if(tracks[i]){ const dir = e.key==='ArrowRight' ? 0.02 : -0.02; tracks[i].pan = Math.max(-1, Math.min(1, +(tracks[i].pan + dir).toFixed(3))); renderMixer(); refreshList(); draw(); e.preventDefault(); return; }
+    }
+  }
+  if(tag==='input' || tag==='textarea' || tag==='select') return;
   if(e.code==='Space'){ e.preventDefault(); if(playing){ if(useWorklet && workletNode){ workletNode.port.postMessage({type:'pause'}); playing=false; statusEl.textContent=`Paused at ${fmtTime(pausedAt)}`; } else { if(audioCtx) pausedAt=Math.max(0,audioCtx.currentTime-startAt); stop(); statusEl.textContent=`Paused at ${fmtTime(pausedAt)}` } } else { void play() } }
   if(e.ctrlKey && e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); }
   if(e.ctrlKey && (e.key.toLowerCase()==='y' || (e.shiftKey && e.key.toLowerCase()==='z'))){ e.preventDefault(); redo(); }
