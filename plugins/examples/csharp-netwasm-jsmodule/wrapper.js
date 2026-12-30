@@ -1,8 +1,11 @@
 // Fun-js-v1 wrapper for NetWasm JsModule publish output.
 // Build first: dotnet publish -c Release
 // Then serve/load the publish/browser or publish folder so relative imports resolve.
-// This wrapper expects ./publish/GainJs.mjs (adjust path as needed).
-import { open } from './publish/GainJs.mjs';
+// This wrapper expects GainJs.mjs next to it (or in ./publish/).
+let mod;
+try { mod = await import('./GainJs.mjs'); }
+catch { mod = await import('./publish/GainJs.mjs'); }
+const { open } = mod;
 
 let appPromise;
 async function getApp(){
