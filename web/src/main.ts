@@ -581,7 +581,22 @@ function renderMixer(){
           <button data-openfx="cep.noisegate" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">GATE</button>
           <button data-openfx="cep.noise_reduction" style="padding:4px 8px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">DENOISE</button>
         </div>`,'#d7d9da')}
-      ${sec('m-eq','EQ',`<div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap"><button data-openfx="cep.eq3" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">3-BAND</button><button data-openfx="cep.parametric_eq" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">PARA</button><button data-eqgraph="1" style="padding:3px 6px;font-size:8px;background:#111;color:#9f9;font-weight:700;border:1px solid #555">GRAPH</button></div>`,'#cfd2d3')}
+      ${sec('m-eq','EQ',`
+        <button data-eqgraph="1" style="display:block;margin:0 auto 6px;background:#111;color:#9f9;padding:2px 8px;border:1px solid #555;font-size:9px">EQ GRAPH</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;justify-items:center;align-items:start">
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="highDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>HF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="freq" value="3000" min="200" max="12000" step="10" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>kHz</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="midDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>MF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="q" value="1" min="0.2" max="10" step="0.1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>Q</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.eq3" data-param="lowDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>LF dB</div></div>
+          <div style="text-align:center;font-size:8px;font-weight:700;color:#222"><audio-ui-knob data-fxopen="cep.parametric_eq" data-param="gainDb" value="0" min="-18" max="18" step="1" size="xs" style="transform:scale(0.65);transform-origin:top center;margin:-8px -12px -12px -12px"></audio-ui-knob><div>GAIN</div></div>
+        </div>
+        <div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap">
+          <button data-openfx="cep.eq3" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">3-BAND</button>
+          <button data-openfx="cep.parametric_eq" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">PARA</button>
+          <button data-openfx="cep.bassboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">LOW</button>
+          <button data-openfx="cep.trebleboost" style="padding:3px 6px;font-size:8px;background:#c8cbcd;color:#222;font-weight:700;border:1px solid #777">HIGH</button>
+        </div>`, '#cfd2d3')}
       ${sec('m-sends','FX SENDS',`<div style="font-size:10px;color:#555;font-style:italic">No sends on master</div>`,'#c5c8c9')}
       ${sec('m-ins','INSERTS',`<div data-insert="master" data-slot="0" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;margin-bottom:4px;cursor:pointer">+ Add effect</div>
         <div data-insert="master" data-slot="1" style="font-size:10px;background:#e7e7e7;border:1px solid #888;padding:4px;cursor:pointer">+ Add effect</div>`,'#bfc2c3')}
