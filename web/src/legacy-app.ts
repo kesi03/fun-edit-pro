@@ -329,6 +329,29 @@ function refreshList() {
     toggleSolo: (i:number)=>{ tracks[i].solo=!tracks[i].solo; refreshList(); draw(); },
     toggleArm: (i:number)=>{ (tracks[i] as any).armed=!(tracks[i] as any).armed; refreshList(); draw(); },
   };
+
+  const getTransportSnapshot = () => {
+    let duration = 0;
+    for (const t of tracks) for (const c of t.clips) duration = Math.max(duration, c.start + c.buffer.duration);
+    return { playing, pausedAt, duration: Math.max(duration, 0), loop: loopChk.checked, masterGain, markerStart, markerEnd, markerLoopEnd, bookmarks, timeLabel: fmtTime(pausedAt) };
+  };
+  L.getTransportSnapshot = getTransportSnapshot;
+  L.transportActions = {
+    play: ()=> (document.getElementById('playBtn2') as HTMLButtonElement | null)?.click(),
+    pause: ()=> (document.getElementById('pauseBtn') as HTMLButtonElement | null)?.click(),
+    stop: ()=> (document.getElementById('stopBtn2') as HTMLButtonElement | null)?.click(),
+    rewind: ()=> (document.getElementById('rewBtn') as HTMLButtonElement | null)?.click(),
+    record: ()=> (document.getElementById('recordBtn') as HTMLButtonElement | null)?.click(),
+    toggleLoop: (v:boolean)=>{ loopChk.checked = v; loopChk.dispatchEvent(new Event('change')); },
+    seek: (sec:number)=>{ pausedAt = Math.max(0, sec); updateMarkerReadout(); draw(); (window as any).__funUi?.renderTransportReact?.(); },
+    setMaster: (v:number)=>{ masterGain = v; if(masterGainNode) masterGainNode.gain.value = masterGain; try { (document.getElementById('masterKnob') as any).value = String(Math.round(masterGain*100)); } catch {} },
+    setStart: ()=> (document.getElementById('setStartBtn') as HTMLButtonElement | null)?.click(),
+    setEnd: ()=> (document.getElementById('setEndBtn') as HTMLButtonElement | null)?.click(),
+    setLoopEnd: ()=> (document.getElementById('setLoopEndBtn') as HTMLButtonElement | null)?.click(),
+    addBookmark: ()=> (document.getElementById('addBookmarkBtn') as HTMLButtonElement | null)?.click(),
+    jumpBookmark: (i:number)=>{ const b=bookmarks[i]; if(!b) return; markerStart=b.start; markerEnd=b.end; pausedAt=b.start; updateMarkerReadout(); draw(); (window as any).__funUi?.renderTransportReact?.(); },
+  };
+
   const ui=(window as any).__funUi;
   // React track list owns #trackList when mounted.
   if (ui?.trackListReactMounted) {

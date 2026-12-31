@@ -18,6 +18,7 @@ import { TransportBar } from './TransportBar'
 import { mountButtonGroup } from './muiMount'
 import { MixerPanel } from './MixerPanel'
 import { TrackListPanel } from './TrackListPanel'
+import { TransportBar } from './components/audio-ui/transport/TransportBar'
 
 function clickId(id: string) { (document.getElementById(id) as HTMLElement | null)?.click() }
 function clickSel(sel: string) { (document.querySelector(sel) as HTMLElement | null)?.click() }
@@ -117,6 +118,7 @@ export function App() {
       <div ref={transportRef}><TransportBar /></div>
       <div className="status" id="status">Ready. 0:00.000</div>
       <PluginManagerDialog />
+      <TransportBar />
       <LegacyDialogs />
       <MixerPanel />
       <TrackListPanel />
