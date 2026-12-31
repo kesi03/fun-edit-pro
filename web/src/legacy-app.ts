@@ -1017,6 +1017,14 @@ function updateMarkerReadout(){ const fmt=(v:number|null)=>v==null?'-':fmtTime(v
 document.getElementById('setStartBtn')!.addEventListener('click', ()=>{ markerStart = pausedAt; updateMarkerReadout(); draw() })
 document.getElementById('setEndBtn')!.addEventListener('click', ()=>{ markerEnd = pausedAt; updateMarkerReadout(); draw() })
 document.getElementById('setLoopEndBtn')!.addEventListener('click', ()=>{ markerLoopEnd = pausedAt; updateMarkerReadout(); draw() })
+document.getElementById('addBookmarkBtn')?.addEventListener('click', ()=>{
+  if (markerStart == null) { statusEl.textContent = 'Set Start marker first.'; return }
+  const end = markerEnd ?? markerStart
+  const name = `Bookmark ${bookmarks.length + 1}`
+  bookmarks.push({ name, start: Math.min(markerStart,end), end: Math.max(markerStart,end) })
+  renderBookmarks(); draw(); statusEl.textContent = `Added ${name}.`
+})
+renderBookmarks()
 let mediaRecorder: MediaRecorder | null = null
 let recordedChunks: Blob[] = []
 document.getElementById('recordBtn')!.addEventListener('click', async ()=>{
