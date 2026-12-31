@@ -14,7 +14,6 @@ import ContentPasteIcon from '@mui/icons-material/ContentPaste'
 import { initLegacyApp } from './legacy-app'
 import { PluginManagerDialog } from './PluginManagerDialog'
 import { LegacyDialogs } from './LegacyDialogs'
-import { TransportBar } from './TransportBar'
 import { mountButtonGroup } from './muiMount'
 import { MixerPanel } from './MixerPanel'
 import { TrackListPanel } from './TrackListPanel'
@@ -116,8 +115,7 @@ export function App() {
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', '& #menuBar': { display: 'none' } }}>
         <div ref={topRef} style={{ height: '100%' }} />
       </Box>
-      <div ref={transportRef}><ArrangementView />
-      <TransportBar /></div>
+      <div ref={transportRef} />
       <div className="status" id="status">Ready. 0:00.000</div>
       <PluginManagerDialog />
       <ArrangementView />
