@@ -4,7 +4,7 @@ import { builtInEffects, type BuiltInEffect, type PluginManifest, type Preset } 
 import { unzip } from './zip'
 import './components/audio-ui/knob/element'
 import './components/audio-ui/css/knob.css'
-import { legacyTopTemplate } from './legacy-template'
+import { legacyTopTemplate, legacyTransportTemplate } from './legacy-template'
 
 type Clip = { name: string; buffer: AudioBuffer; start: number } // start in seconds
 type Track = { name: string; clips: Clip[]; gain: number; pan: number; mute: boolean; solo: boolean }
@@ -12,6 +12,7 @@ type Track = { name: string; clips: Clip[]; gain: number; pan: number; mute: boo
 export function initLegacyApp(topEl: HTMLElement, _transportEl?: HTMLElement | null){
   (window as any).__funLegacy = (window as any).__funLegacy || {};
   topEl.innerHTML = legacyTopTemplate;
+  if (_transportEl) _transportEl.innerHTML = legacyTransportTemplate;
 
 const statusEl = document.getElementById('status')!
 const trackList = document.getElementById('trackList')!
