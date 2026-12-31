@@ -20,6 +20,7 @@ import {
 } from '@mui/material'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import GraphicEqIcon from '@mui/icons-material/GraphicEq'
+import { NeedleMeter } from './components/audio-ui/needle-meter/needle-meter'
 
 type Snapshot = any
 type Actions = any
@@ -113,6 +114,14 @@ export function MixerPanel() {
   const [snap, setSnap] = useState<Snapshot | null>(null)
   const [actions, setActions] = useState<Actions | null>(null)
   const [mountEl, setMountEl] = useState<HTMLElement | null>(null)
+  const masterLevelRef = (globalThis as any).__funMasterLevelRef || ((globalThis as any).__funMasterLevelRef = { current: { levels: [-60] as readonly number[] } })
+  const masterSource = (globalThis as any).__funMasterSource || ((globalThis as any).__funMasterSource = { getSnapshot: () => masterLevelRef.current })
+
+  useEffect(() => {
+    const g = Math.max(0, Number(snap?.masterGain ?? 0.8));
+    const db = g > 0 ? 20 * Math.log10(g) : -60;
+    masterLevelRef.current = { levels: [db] };
+  }, [snap?.masterGain])
 
   useEffect(() => {
     const find = () => document.getElementById('mixerView')
@@ -172,6 +181,16 @@ export function MixerPanel() {
   }
 
   const trackColors = ['#7fb0d8','#7fbf8e','#d9c35c','#e8a15a','#c89bd8','#8fd3d1','#f28b82','#a5b4fc']
+  const trackSource = (i:number) => {
+    const g = (globalThis as any)
+    const key = `__funTrackSource_${i}`
+    if (!g[key]) { const ref = { current: { levels: [-60] as readonly number[] } }; g[key] = { ref, source: { getSnapshot: () => ref.current } } }
+    const t = (snap?.tracks || [])[i]
+    const gain = Math.max(0, Number(t?.gain ?? 0.8))
+    const db = gain > 0 ? 20 * Math.log10(gain) : -60
+    g[key].ref.current = { levels: [db] }
+    return g[key].source
+  }
   const trackCard = (t:any, i:number) => {
     const insState = ensureTrackInserts(i) || []
     const scope = `track-${i}`
@@ -193,11 +212,8 @@ export function MixerPanel() {
             <MixAccordion color={accent} title="DYNAMICS" defaultExpanded={false}>
               <Stack spacing={0.75}>
                 <Typography variant="caption" sx={{ fontSize:9, fontWeight:700, color:'text.secondary' }}>COMPRESSOR</Typography>
-                <Box component="svg" viewBox="0 0 180 82" sx={{ display:'block', width:'100%', maxWidth:220, height:82, mx:'auto', bgcolor:'#f3ead0', border:'2px solid #555', borderRadius:1 }}>
-                  <path d="M25 56 Q90 8 155 56" fill="none" stroke="#333" strokeWidth="2" />
-                  <g fontSize="9" fontWeight="700" textAnchor="middle" fill="#111"><text x="22" y="47">0</text><text x="47" y="32">4</text><text x="72" y="25">8</text><text x="108" y="25">12</text><text x="133" y="32">16</text><text x="158" y="47">20</text><text x="90" y="68">dB GR</text></g>
-                  <line x1="90" y1="76" x2="58" y2="40" stroke="#c22" strokeWidth="2" />
-                  <circle cx="90" cy="76" r="6" fill="#222" />
+                <Box sx={{ px:0.5, color:'#1f2a2a', bgcolor:'#f3ecd7', border:'1px solid #8a8472', borderRadius:1 }}>
+                  <NeedleMeter aria-label={`Track ${i+1} compressor meter`} source={trackSource(i)} reference={-18} />
                 </Box>
                 <ButtonGroup size="small" variant="contained" fullWidth sx={{ '& .MuiButton-root':{ minHeight:22, py:0, px:0.5, fontSize:9 } }}>
                   <Button onClick={()=>actions.openFx('cep.compressor',scope)}>COMP</Button>
@@ -352,11 +368,8 @@ export function MixerPanel() {
           <MixAccordion color={'#d65f5f'} title="DYNAMICS" defaultExpanded={false}>
             <Stack spacing={0.75}>
               <Typography variant="caption" sx={{ fontSize:9, fontWeight:700, color:'text.secondary' }}>COMPRESSOR</Typography>
-              <Box component="svg" viewBox="0 0 180 82" sx={{ display:'block', width:'100%', maxWidth:240, height:82, mx:'auto', bgcolor:'#f3ead0', border:'2px solid #555', borderRadius:1 }}>
-                <path d="M25 56 Q90 8 155 56" fill="none" stroke="#333" strokeWidth="2" />
-                <g fontSize="9" fontWeight="700" textAnchor="middle" fill="#111"><text x="22" y="47">0</text><text x="47" y="32">4</text><text x="72" y="25">8</text><text x="108" y="25">12</text><text x="133" y="32">16</text><text x="158" y="47">20</text><text x="90" y="68">dB GR</text></g>
-                <line x1="90" y1="76" x2="58" y2="40" stroke="#c22" strokeWidth="2" />
-                <circle cx="90" cy="76" r="6" fill="#222" />
+              <Box sx={{ px:0.5, color:'#1f2a2a', bgcolor:'#f3ecd7', border:'1px solid #8a8472', borderRadius:1 }}>
+                <NeedleMeter aria-label="Master compressor meter" source={masterSource} reference={-18} />
               </Box>
               <ButtonGroup size="small" variant="contained" fullWidth sx={{ '& .MuiButton-root':{ minHeight:22, py:0, px:0.5, fontSize:9 } }}>
                 <Button onClick={()=>actions.openFx('cep.compressor','master')}>COMP</Button>

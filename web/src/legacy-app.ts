@@ -267,17 +267,25 @@ function draw() {
       ctx.fillStyle='#dbe7ff'; ctx.fillText('Edit View: no clip selected (import audio first)', 8, 16)
     }
   } else {
-    const laneH = Math.max(50, (canvas.height-rulerH) / Math.max(1, tracks.length))
-    tracks.forEach((t, ti) => {
-      const y = rulerH + ti*laneH
+    const visible = tracks.map((t, i) => ({ t, i })).filter(({t}:any)=>!(t.kind==='group'||t.kind==='parallel'||t.busId))
+    const laneH = Math.max(50, (canvas.height-rulerH) / Math.max(1, visible.length))
+    const trackColors = ['#7fb0d8','#7fbf8e','#d9c35c','#e8a15a','#c89bd8','#8fd3d1','#f28b82','#a5b4fc']
+    visible.forEach(({t, i: ti}:any, vi:number) => {
+      const y = rulerH + vi*laneH
+      const accent = trackColors[ti % trackColors.length]
       ctx.fillStyle = ti===selectedTrack ? '#243f68' : '#182a46'
       ctx.fillRect(0,y,canvas.width,laneH-2)
+      // lane header strip
+      ctx.fillStyle = accent
+      ctx.fillRect(0,y,4,laneH-2)
       for (const c of t.clips) {
         const x = xForTime(c.start)
         const w = Math.max(2, c.buffer.duration * pxPerSec)
         const cy = y+20, ch = laneH-28
-        ctx.fillStyle = t.mute ? '#666' : '#2f6fb8'
+        ctx.fillStyle = t.mute ? '#666' : accent
+        ctx.globalAlpha = t.mute ? 0.45 : 0.35
         ctx.fillRect(x,cy,w,ch)
+        ctx.globalAlpha = 1
         const data = c.buffer.getChannelData(0)
         const mid = cy + ch/2
         ctx.strokeStyle = '#d9f1ff'
@@ -291,8 +299,8 @@ function draw() {
           for (let i=0;i<w;i++){ let min=1,max=-1; for(let j=i*step;j<Math.min(data.length,(i+1)*step);j++){const v=data[j]; if(v<min)min=v; if(v>max)max=v;} const y1=mid-max*(ch*0.45); const y2=mid-min*(ch*0.45); ctx.moveTo(x+i,y1); ctx.lineTo(x+i,y2) }
         }
         ctx.stroke()
-        ctx.strokeStyle = '#eaf6ff'; ctx.strokeRect(x,cy,w,ch)
-        ctx.fillStyle = '#fff'; ctx.fillText(c.name, x+4, cy+12)
+        ctx.strokeStyle = ti===selectedTrack ? '#ffffff' : accent; ctx.strokeRect(x,cy,w,ch)
+        ctx.fillStyle = '#fff'; ctx.fillText(c.name, x+8, cy+12)
       }
     })
   }
@@ -951,14 +959,17 @@ const mixerGroups: {id:string;name:string}[] = []
 const mixerParallels: {id:string;name:string}[] = []
 canvas.addEventListener('mousedown', (e)=>{
   const rect=canvas.getBoundingClientRect(); const y=e.clientY-rect.top; const x=e.clientX-rect.left;
-  const rulerH=24; const laneH=Math.max(50, (canvas.height-rulerH)/Math.max(1,tracks.length));
-  const ti=Math.floor((y-rulerH)/laneH);
+  const rulerH=24;
+  const visible = tracks.map((t,i)=>({t,i})).filter(({t}:any)=>!(t.kind==='group'||t.kind==='parallel'||t.busId));
+  const laneH=Math.max(50, (canvas.height-rulerH)/Math.max(1,visible.length));
+  const vi=Math.floor((y-rulerH)/laneH);
+  const ti = (vi>=0 && vi<visible.length) ? (visible[vi] as any).i : -1;
   const pxPerSec=zoomPxPerSec;
   // hit test clip
-  if(viewMode==='multitrack' && ti>=0 && ti<tracks.length){
+  if(viewMode==='multitrack' && vi>=0 && vi<visible.length && ti>=0){
     const t=tracks[ti];
     for(let i=t.clips.length-1;i>=0;i--){
-      const c=t.clips[i]; const cx=(c.start-scrollSec)*pxPerSec; const cw=Math.max(2,c.buffer.duration*pxPerSec); const cy=rulerH+ti*laneH+20; const ch=laneH-28;
+      const c=t.clips[i]; const cx=(c.start-scrollSec)*pxPerSec; const cw=Math.max(2,c.buffer.duration*pxPerSec); const cy=rulerH+vi*laneH+20; const ch=laneH-28;
       if(x>=cx && x<=cx+cw && y>=cy && y<=cy+ch){
         selectedTrack=ti; refreshList(); snapshot();
         const edge=6;
@@ -1257,9 +1268,19 @@ async function showEffectDialog(effect: BuiltInEffect){
         return `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="min-width:150px">${p.name}</span><select data-param="${p.id}" style="flex:1">${opts}</select><span data-val="${p.id}" style="min-width:80px">${v}${p.unit? ' '+p.unit:''}</span></label>`;
       }
       if(control==='knob') {
-        return `<label style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;margin:6px 10px 6px 0;min-width:90px"><span style="font-size:12px">${p.name}</span><input data-param="${p.id}" type="range" min="${p.min??0}" max="${p.max??1}" step="${p.type==='int'?1:((Number(p.max??1)-Number(p.min??0))/200).toFixed(4)}" value="${v}" style="width:90px"/><span data-val="${p.id}" style="font-size:11px;color:#bcd">${v}${p.unit? ' '+p.unit:''}</span></label>`;
+        const step = p.type==='int'?1:((Number(p.max??1)-Number(p.min??0))/200).toFixed(4);
+        return `<label style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;margin:8px 10px;min-width:84px;vertical-align:top">
+          <span style="font-size:11px;color:#d7dde5;font-weight:700;text-align:center">${p.name}</span>
+          <audio-ui-knob data-param="${p.id}" data-fxknob="1" value="${v}" min="${p.min??0}" max="${p.max??1}" step="${step}" size="sm"></audio-ui-knob>
+          <span data-val="${p.id}" style="font-size:11px;color:#9fd3ff;font-family:monospace">${v}${p.unit? ' '+p.unit:''}</span>
+        </label>`;
       }
-      return `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="min-width:150px">${p.name}</span><input data-param="${p.id}" type="range" min="${p.min??0}" max="${p.max??1}" step="${p.type==='int'?1:((Number(p.max??1)-Number(p.min??0))/200).toFixed(4)}" value="${v}" style="flex:1"/><span data-val="${p.id}" style="min-width:80px">${v}${p.unit? ' '+p.unit:''}</span></label>`;
+      const step = p.type==='int'?1:((Number(p.max??1)-Number(p.min??0))/200).toFixed(4);
+      return `<label style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;margin:8px 10px;min-width:84px;vertical-align:top">
+        <span style="font-size:11px;color:#d7dde5;font-weight:700;text-align:center">${p.name}</span>
+        <audio-ui-knob data-param="${p.id}" data-fxknob="1" value="${v}" min="${p.min??0}" max="${p.max??1}" step="${step}" size="sm"></audio-ui-knob>
+        <span data-val="${p.id}" style="font-size:11px;color:#9fd3ff;font-family:monospace">${v}${p.unit? ' '+p.unit:''}</span>
+      </label>`;
     };
     const ui:any = (effect.manifest as any).ui;
     const groups = ui?.type === 'auto' && Array.isArray(ui.groups) ? ui.groups : null;
@@ -1277,17 +1298,18 @@ async function showEffectDialog(effect: BuiltInEffect){
     } else {
       paramsDiv.innerHTML = effect.manifest.params.map(renderParam).join('') || '<div style="color:#aaa">No parameters.</div>';
     }
-    paramsDiv.querySelectorAll('input[data-param], select[data-param]').forEach(inp=>{
-      const handler = ()=>{
-        const id=(inp as HTMLInputElement).dataset.param!;
+    paramsDiv.querySelectorAll('input[data-param], select[data-param], audio-ui-knob[data-param]').forEach(inp=>{
+      const handler = (e?:any)=>{
+        const elb = inp as any;
+        const id=elb.dataset.param!;
         const pdef=effect.manifest.params.find(x=>x.id===id);
-        const raw:any = (inp as any).type === 'checkbox' ? (inp as any).checked : (inp as any).value;
+        const raw:any = elb.type === 'checkbox' ? elb.checked : (e?.detail?.value ?? elb.value);
         const value = pdef?.type==='bool' ? !!raw : (pdef?.type==='int' ? parseInt(String(raw),10) : (pdef?.type==='enum' ? raw : parseFloat(String(raw))));
         const valEl=paramsDiv.querySelector(`[data-val="${id}"]`) as HTMLElement|null;
-        if(valEl){ valEl.textContent=(inp as HTMLInputElement).value + (pdef?.unit? ' '+pdef.unit:''); }
+        if(valEl){ valEl.textContent=String(raw) + (pdef?.unit? ' '+pdef.unit:''); }
         if (pdef) fxParamState[fxKey(activeFxScope, effect.manifest.id, id)] = value as any;
       };
-      inp.addEventListener('input', handler); inp.addEventListener('change', handler);
+      inp.addEventListener('input', handler as any); inp.addEventListener('change', handler as any);
     })
   }
   render();
@@ -1352,8 +1374,8 @@ async function showEffectDialog(effect: BuiltInEffect){
       const d:any = ev.data;
       if(d?.type === 'fun:setParam' || d?.type === 'fun:set'){
         const id = d.id ?? d.i ?? d.param;
-        const inp = paramsDiv.querySelector(`[data-param="${id}"]`) as HTMLInputElement | HTMLSelectElement | null;
-        if(inp){ inp.value = String(d.value); inp.dispatchEvent(new Event('input')); inp.dispatchEvent(new Event('change')); postValues(); }
+        const inp = paramsDiv.querySelector(`[data-param="${id}"]`) as any;
+        if(inp){ inp.value = String(d.value); if(inp.setAttribute) inp.setAttribute('value', String(d.value)); inp.dispatchEvent(new Event('input', { bubbles:true })); inp.dispatchEvent(new Event('change', { bubbles:true })); postValues(); }
       }
       if(d?.type === 'fun:getParams' || d?.type === 'fun:getValues'){
         postValues();
@@ -1366,7 +1388,7 @@ async function showEffectDialog(effect: BuiltInEffect){
   paramsDiv.addEventListener('change', ()=>{ if(pluginFrame) postValues(); });
   presetSel.onchange = ()=>{ const i=presetSel.value; if(i!=='') { render(effect.presets[Number(i)].values); postValues(); } };
   (document.getElementById('fxApplyPreset') as HTMLButtonElement).onclick = ()=>{ const i=presetSel.value; if(i!==''){ const vals=effect.presets[Number(i)].values; for(const [k,v] of Object.entries(vals)) fxParamState[fxKey(activeFxScope,effect.manifest.id,k)]=v as any; render(vals); postValues(); } };
-  function collect(){ const out:Record<string,any>={}; for(const p of effect.manifest.params){ const el=paramsDiv.querySelector(`[data-param="${p.id}"]`) as HTMLInputElement|null; if(!el) continue; if(p.type==='bool') out[p.id]=el.checked; else if(p.type==='int') out[p.id]=parseInt(el.value,10); else out[p.id]=parseFloat(el.value); } return out }
+  function collect(){ const out:Record<string,any>={}; for(const p of effect.manifest.params){ const el=paramsDiv.querySelector(`[data-param="${p.id}"]`) as any; if(!el) continue; const raw = el.type==='checkbox' ? el.checked : (el.value ?? el.getAttribute?.('value')); if(p.type==='bool') out[p.id]=!!raw; else if(p.type==='int') out[p.id]=parseInt(String(raw),10); else if(p.type==='enum') out[p.id]=raw; else out[p.id]=parseFloat(String(raw)); } return out }
   if (!(window as any).__funUi?.openFx) modal.style.display='flex';
   const close=()=>{ if ((window as any).__funUi?.closeFx) (window as any).__funUi.closeFx(); else modal.style.display='none'; const onMsg=(close as any)._onMsg; if(onMsg) window.removeEventListener('message', onMsg); const wrap=document.getElementById('fxPluginFrame')?.parentElement; if(wrap && wrap.parentElement !== paramsDiv) wrap.remove(); };
   (document.getElementById('fxCancel') as HTMLButtonElement).onclick = close;

@@ -2,6 +2,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
 import { App } from './App'
+import './components/audio-ui/css/index.css'
 import './style.css'
 
 const theme = createTheme({
