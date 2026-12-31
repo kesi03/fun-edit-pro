@@ -3,11 +3,11 @@ import React, { createContext, useContext, useEffect, useRef } from 'react'
 type Ctx = { duration:number; source:{getSnapshot:()=>number; subscribe?:(cb:()=>void)=>()=>void}; onPositionChange?:(s:number)=>void; step?:number }
 const TimelineCtx = createContext<Ctx | null>(null)
 
-function Root({ className, duration, onPositionChange, source, step=1, children }: any) {
-  return <TimelineCtx.Provider value={{ duration, onPositionChange, source, step }}><div className={className} style={{ position:'relative' }}>{children}</div></TimelineCtx.Provider>
+function Root({ className, duration, onPositionChange, source, step=1, children, style }: any) {
+  return <TimelineCtx.Provider value={{ duration, onPositionChange, source, step }}><div className={className} style={{ position:'relative', ...style }}>{children}</div></TimelineCtx.Provider>
 }
 
-function Ruler({ className, 'aria-label': ariaLabel, getAriaValueText, children, onPointerDown, ...rest }: any) {
+function Ruler({ className, 'aria-label': ariaLabel, getAriaValueText, children, onPointerDown, style, ...rest }: any) {
   const ctx = useContext(TimelineCtx)!
   const ref = useRef<HTMLDivElement>(null)
   const seek = (clientX:number) => {
@@ -18,7 +18,7 @@ function Ruler({ className, 'aria-label': ariaLabel, getAriaValueText, children,
   }
   return (
     <div ref={ref} role="slider" aria-label={ariaLabel} aria-valuemin={0} aria-valuemax={ctx.duration||0}
-      tabIndex={0} className={className} {...rest}
+      tabIndex={0} className={className} style={{ position:'relative', ...style }} {...rest}
       onPointerDown={(e:any)=>{ (e.currentTarget as any).setPointerCapture?.(e.pointerId); seek(e.clientX); }}
       onPointerMove={(e:any)=>{ if(e.buttons===1) seek(e.clientX); }}
       onKeyDown={(e:any)=>{
@@ -54,7 +54,12 @@ function Playhead({ className, style, everyFrame }: any) {
     }
     return () => cancelAnimationFrame(raf)
   }, [ctx, everyFrame])
-  return <div ref={ref} className={className} style={style} />
+  return <div ref={ref} className={className} style={{ position:'absolute', ...style }} />
 }
 
-export const Timeline = { Root, Ruler, Playhead }
+const Viewport = ({ className, style, children, ...rest }: any) => <div className={className} style={{ position:'relative', ...style }} {...rest}>{children}</div>
+const Track = ({ className, style, children, ...rest }: any) => <div className={className} style={{ position:'relative', ...style }} {...rest}>{children}</div>
+const Lane = ({ className, style, children, ...rest }: any) => <div className={className} style={{ position:'relative', ...style }} {...rest}>{children}</div>
+const Clip = ({ className, style, children, clip, ...rest }: any) => <div className={className} data-clip={clip} style={{ position:'absolute', ...style }} {...rest}>{children}</div>
+
+export const Timeline = { Root, Ruler, Playhead, Viewport, Track, Lane, Clip }
