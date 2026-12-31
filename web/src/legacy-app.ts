@@ -44,7 +44,7 @@ function renderBookmarks(){
   el.innerHTML = bookmarks.map((b,i)=>`<div data-bm="${i}" style="padding:2px 0;cursor:pointer;border-bottom:1px solid #2f3a48">${b.name}: ${fmtTime(b.start)} - ${fmtTime(b.end)}</div>`).join('');
   el.querySelectorAll('[data-bm]').forEach(n=>n.addEventListener('click', ()=>{ const b=bookmarks[Number((n as HTMLElement).dataset.bm)]; if(!b) return; markerStart=b.start; markerEnd=b.end; pausedAt=b.start; updateMarkerReadout(); draw(); statusEl.textContent=`Jumped to ${b.name}`; }));
 }
-let viewMode: 'edit' | 'multitrack' | 'mixer' = 'multitrack'
+let viewMode: 'edit' | 'multitrack' | 'mixer' | 'arrangement' = 'multitrack'
 let zoomPxPerSec = 80
 let scrollSec = 0
 let clipboard: AudioBuffer | null = null
@@ -929,11 +929,14 @@ async function syncWaveSurfer(){
   const container = document.getElementById('waveSurfer') as HTMLDivElement
   const canvasEl = document.getElementById('waveCanvas') as HTMLCanvasElement
   const mixer = document.getElementById('mixerView') as HTMLDivElement
+  const arrangement = document.getElementById('arrangementMount') as HTMLDivElement | null
   const tracksPanel = (document.getElementById('trackList') || document.querySelector('.panel.files')) as HTMLElement | null
   const mainEl = document.querySelector('.main') as HTMLElement | null
-  if (tracksPanel) tracksPanel.style.display = viewMode === 'mixer' ? 'none' : ''
-  if (mainEl) mainEl.style.gridTemplateColumns = viewMode === 'mixer' ? '1fr' : ''
+  if (tracksPanel) tracksPanel.style.display = (viewMode === 'mixer') ? 'none' : ''
+  if (mainEl) mainEl.style.gridTemplateColumns = (viewMode === 'mixer') ? '1fr' : ''
+  if (arrangement) arrangement.style.display = (viewMode === 'arrangement') ? 'block' : 'none'
   if (viewMode === 'mixer') { container.style.display='none'; canvasEl.style.display='none'; mixer.style.display='block'; renderMixer(); return }
+  if (viewMode === 'arrangement') { container.style.display='none'; canvasEl.style.display='none'; mixer.style.display='none'; (window as any).__funUi?.renderArrangementReact?.(); return }
   mixer.style.display='none'
   if (viewMode !== 'edit') { container.style.display='none'; canvasEl.style.display='block'; return }
   container.style.display='block'; canvasEl.style.display='none'
@@ -951,9 +954,10 @@ async function syncWaveSurfer(){
     wsClipName = clip.name + ':' + clip.buffer.length
   }
 }
-const viewLabel = ()=>{ const el=document.getElementById('viewLabel'); if(el) el.textContent = viewMode==='multitrack' ? 'Multitrack View (WASM DSP)' : (viewMode==='mixer' ? 'Mixer View (Channels + Master)' : 'Edit View (waveform)'); const sp=document.getElementById('selectionPanel') as HTMLElement|null; if(sp) sp.style.display = viewMode==='mixer' ? 'none' : ''; const wave=document.querySelector('.wave') as HTMLElement|null; if(wave) { wave.style.minHeight = viewMode==='mixer' ? 'calc(100vh - 190px)' : '260px'; wave.style.flex = '1 1 auto'; } void syncWaveSurfer() }
+const viewLabel = ()=>{ const el=document.getElementById('viewLabel'); if(el) el.textContent = viewMode==='multitrack' ? 'Multitrack View (WASM DSP)' : (viewMode==='mixer' ? 'Mixer View (Channels + Master)' : (viewMode==='arrangement' ? 'Arrangement View (audio-ui Timeline)' : 'Edit View (waveform)')); const sp=document.getElementById('selectionPanel') as HTMLElement|null; if(sp) sp.style.display = viewMode==='mixer' ? 'none' : ''; const wave=document.querySelector('.wave') as HTMLElement|null; if(wave) { wave.style.minHeight = (viewMode==='mixer'||viewMode==='arrangement') ? 'calc(100vh - 190px)' : '260px'; wave.style.flex = '1 1 auto'; } void syncWaveSurfer() }
 document.getElementById('editViewBtn')!.addEventListener('click', ()=>{ viewMode='edit'; viewLabel(); draw() })
 document.getElementById('multiViewBtn')!.addEventListener('click', ()=>{ viewMode='multitrack'; viewLabel(); draw() })
+document.getElementById('arrangementViewBtn')!.addEventListener('click', ()=>{ viewMode='arrangement'; viewLabel(); draw(); (window as any).__funUi?.renderArrangementReact?.() })
 document.getElementById('mixerViewBtn')!.addEventListener('click', ()=>{ viewMode='mixer'; viewLabel(); renderMixer(); draw() })
 function canvasTime(e:MouseEvent){ const rect=canvas.getBoundingClientRect(); const x=e.clientX-rect.left; return Math.max(0, scrollSec + (x/zoomPxPerSec)) }
 let draggingSel=false
